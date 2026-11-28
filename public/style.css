@@ -187,9 +187,8 @@ body.shop .nav-link--catalog {
 }
 body.shop .nav-link--catalog:hover { background: var(--green-dark); color: #fff; }
 body.shop .nav-link--catalog.active { color: var(--accent); font-weight: 600; }
-body.shop .nav-link--catalog.active::after { background: var(--accent); }
+body.shop .nav-link--catalog.active::after { display: none; }
 :root[data-theme="dark"] body.shop .nav-link--catalog.active { color: var(--accent); }
-:root[data-theme="dark"] body.shop .nav-link--catalog.active::after { background: #fff; }
 /* Группа иконок поиска/избранного/сравнения/корзины — без рамки, только иконки. */
 body.shop .hdr-icon-group {
   display: flex; align-items: stretch; height: 38px; gap: 0;
