@@ -726,7 +726,10 @@ body.shop .card-countdown-corner { position: absolute; top: 46px; right: 8px; z-
 body.shop .pv-img .card-countdown-corner { top: 54px; right: 16px; }
 body.shop .card-body { padding: 14px 16px; flex: 1; display: flex; flex-direction: column; gap: 5px; }
 body.shop .card-brand { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-body.shop .card-name { display: block; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--text); text-decoration: none; }
+body.shop .card-name {
+  display: block; min-height: 40px; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--text); text-decoration: none;
+  overflow-wrap: break-word;
+}
 body.shop a.card-name:hover { color: var(--green); }
 body.shop .card-article { font-size: 11px; color: var(--text-muted); }
 body.shop .card-badges {
@@ -2225,7 +2228,7 @@ body.shop .qs-label { font-size: 10.5px; color: var(--text-muted); margin-top: 2
   body.shop .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   body.shop .card-img-wrap { padding: 10px; }
   body.shop .card-body { padding: 10px 12px; }
-  body.shop .card-name { font-size: 12.5px; }
+  body.shop .card-name { font-size: 12.5px; min-height: 35px; }
   body.shop .card-brand { font-size: 10px; }
   body.shop .card-article { display: none; }
   body.shop .badge-feat { font-size: 10px; }
@@ -2709,7 +2712,7 @@ body.shop .acct-chat-attach-preview button { border: none; background: none; cur
 :root[data-theme="dark"] body.shop .section-label { color: #7CA98D; }
 :root[data-theme="dark"] body.shop :is(.product-card,.subcat-slide) { --white: #fff; --black: #152019; --text: #152019; --text-muted: #59665F; --border: #E1E6E2; --green-light: #EDF2ED; --green-dark: #196B36; background: #fff; color: #152019; border-radius: 14px; }
 :root[data-theme="dark"] body.shop .card-img-wrap { margin: 0; background: #fff; border-radius: 14px; }
-:root[data-theme="dark"] body.shop .card-name { font-size: 16px; line-height: 1.35; }
+:root[data-theme="dark"] body.shop .card-name { font-size: 16px; line-height: 1.35; min-height: 44px; }
 :root[data-theme="dark"] body.shop .card-price { font-size: 20px; }
 :root[data-theme="dark"] body.shop .card-price.card-price-sale { color: #C0282E; }
 :root[data-theme="dark"] body.shop .btn-detail img { filter: none; }
