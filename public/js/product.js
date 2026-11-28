@@ -139,6 +139,7 @@ async function showProduct(id) {
           <span class="pv-price${p.old_price ? ' pv-price-sale' : ''}">${formatPrice(p.price)}</span>
           ${pvSaveHtml}
         </div>
+        <div style="font-size:13px;color:var(--text-muted)">Цена с НДС</div>
       </div>${pvBonus ? `<div class="pv-bonus">+${pvBonus.toLocaleString('ru-KZ')} ₸ бонусов на счёт</div>` : ''}` : '';
 
   // Блок покупки — две крупные кнопки (В корзину / КП), две второстепенные (WhatsApp/
@@ -228,7 +229,7 @@ async function showProduct(id) {
         <h1 class="pv-name">${p.name}</h1>
         <div class="pv-rating-inline" id="pvRatingInline" style="display:none"></div>
         ${p.subtitle ? `<div class="pv-subtitle">${p.subtitle}</div>` : (p.subtype ? `<div class="pv-subtitle">${p.subtype}</div>` : '')}
-        ${shortDesc ? `<div class="pv-desc-short">${shortDesc}</div>` : ''}
+        ${shortDesc ? `<div class="pv-desc-short">${shortDesc}${shortDesc.endsWith('…') ? ` <a href="#" onclick="pvSwitchTab('desc');document.querySelector('.pv-tabs').scrollIntoView({block:'start'});return false;">читать далее</a>` : ''}</div>` : ''}
         <div class="pv-meta">
           ${p.brand ? `<span>${p.brand}</span>` : ''}
           ${p.article ? `<span>Артикул: ${p.article}</span>` : ''}

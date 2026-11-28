@@ -37,6 +37,18 @@
     return dot === -1 ? '/icons/' + icon : '/icons/' + icon.slice(0, dot) + '-thumb' + icon.slice(dot);
   };
 
+  /* ---------- ТЁМНАЯ ТЕМА (переключатель в шапке) ---------- */
+  // Саму тему (атрибут data-theme на <html>) уже выставил инлайн-скрипт в <head>
+  // каждой страницы — до того, как браузер успел что-то нарисовать, иначе при
+  // открытии страницы с тёмной темой было бы видно вспышку светлого фона. Здесь —
+  // только переключение по клику.
+  window.toggleTheme = function () {
+    var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    var next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) {}
+  };
+
   /* ---------- ЛОГ ОШИБОК (видно в админке, раздел «Ошибки») ---------- */
   // Не должен сам ничего ломать: fetch фоном, ошибки отправки просто игнорируем.
   window.logClientError = function (message, context) {
@@ -676,8 +688,8 @@
   window.contactActions = function (contacts, primary, opts) {
     contacts = contacts || {};
     opts = opts || {};
-    var nums = [contacts.phone1, contacts.phone2]
-      .map(function (raw) { return { raw: (raw || '').trim(), wa: window.waDigits(raw) }; })
+    var nums = [[contacts.phone1, contacts.name1], [contacts.phone2, contacts.name2]]
+      .map(function (pair) { return { raw: (pair[0] || '').trim(), wa: window.waDigits(pair[0]), name: (pair[1] || '').trim() }; })
       .filter(function (c) { return c.wa.length >= 10; });
     if (!nums.length) return '';
     if (String(primary) === '2' && nums.length > 1) nums.reverse();
@@ -738,8 +750,9 @@
       var tgt = kind === 'wa' ? ' target="_blank" rel="noopener"' : '';
       var tel = c.raw || ('+' + c.wa);
       var track = "trackClick('" + (kind === 'wa' ? 'whatsapp' : 'call') + "'," + (pid || 'null') + ',' + attr(JSON.stringify(tel)) + ')';
+      var label = c.name ? c.name + ': ' + tel : tel;
       return '<a class="cpick-num" href="' + href + '"' + tgt + ' onclick="' + track + ';' + close + '">' +
-        (kind === 'wa' ? WA_SVG : CALL_SVG) + '<span>' + tel + '</span></a>';
+        (kind === 'wa' ? WA_SVG : CALL_SVG) + '<span>' + label + '</span></a>';
     }).join('');
     ov.innerHTML = '<div class="cpick">' +
       '<div class="cpick-head">' + (kind === 'wa' ? 'Написать в WhatsApp' : 'Позвонить') + '</div>' +

@@ -845,6 +845,12 @@ async function build(req, relPath, opts = {}) {
     return seo;
   }
 
+  if (relPath === '/payment-result.html') {
+    seo.title = 'Результат оплаты — ' + SITE_NAME;
+    seo.robots = 'noindex, nofollow';
+    return seo;
+  }
+
   const st = STATIC_PAGES[relPath];
   if (st) {
     seo.title = st.title;
@@ -1143,12 +1149,25 @@ function articleViewHtml(a, comments) {
     ${articleCommentsHtml(comments)}`;
 }
 
+// Короткое имя/описание для карточек направлений на главной — то же самое, что
+// CAT_SHORT/CAT_DESC в index.html (держим синхронно вручную, их всего 3 и меняются
+// они крайне редко).
+const HOME_CAT_SHORT = { avtomojka: 'Автомойка', sto: 'СТО и автосервис', klining: 'Клининг' };
+const HOME_CAT_DESC = {
+  avtomojka: 'Портальные мойки, АВД, пылесосы, пена',
+  sto: 'Подъёмники, шиномонтаж, компрессоры',
+  klining: 'Поломоечные, подметальные машины и пылесосы'
+};
 function homeCategoriesHtml(cats) {
   if (!cats || !cats.length) return '';
   return cats.map((c) => `
     <a class="subcat-slide subcat-slide--cat" href="${catalogPath(c.slug)}">
+      <div class="subcat-slide-body">
+        <div class="subcat-slide-name">${esc(HOME_CAT_SHORT[c.slug] || c.name)}</div>
+        ${HOME_CAT_DESC[c.slug] ? `<div class="subcat-slide-desc">${esc(HOME_CAT_DESC[c.slug])}</div>` : ''}
+        <span class="subcat-slide-arrow" aria-hidden="true">→</span>
+      </div>
       <div class="subcat-slide-icon"><img src="${catIconUrl(c.icon)}" alt="${esc(c.name)}" loading="lazy"></div>
-      <div class="subcat-slide-name">${esc(c.name)}</div>
     </a>`).join('');
 }
 
@@ -1492,6 +1511,12 @@ const GOOGLE_CATEGORY_BY_SUBCAT = {
   'Подметальные машины': 500016,  // Power Sweepers
   'Профессиональные пылесосы': 619, // Vacuums
 };
+// Все поломоечные машины (обычные, аккумуляторные, кабельные, с сиденьем для
+// оператора — любая подкатегория с этим словом в названии) должны уходить в
+// фид с одним и тем же product_type — так попросила Мира, вместо того чтобы
+// у каждого варианта подкатегории был свой текст категории.
+const FLOOR_SCRUBBER_SUBCAT_RE = /оломоечн/i;
+const FLOOR_SCRUBBER_PRODUCT_TYPE = 'Оборудование для клининга > поломоечные машины';
 async function merchantFeed(req) {
   const base = baseUrl(req);
   const prods = await db.allAsync(
@@ -1515,7 +1540,18 @@ async function merchantFeed(req) {
     if (notExpired && discPct > 0 && discPct < 100) saleAmount = Math.round(p.price * (1 - discPct / 100));
     else if (notExpired && discFixedPrice > 0 && discFixedPrice < p.price) saleAmount = Math.round(discFixedPrice);
     const salePrice = saleAmount != null ? saleAmount.toFixed(2) + ' KZT' : null;
-    const productType = [p.category_name, p.subcategory_name].filter(Boolean).join(' > ');
+    // У товара кроме главного фото (p.icon) есть ещё и галерея (p.images, JSON-массив) —
+    // она показывается на странице товара, но раньше в фид не попадала вообще, поэтому
+    // в Merchant Center у всех товаров была только одна картинка. Google принимает до 10
+    // доп. фото через additional_image_link.
+    let gallery = [];
+    try { gallery = JSON.parse(p.images || '[]'); } catch {}
+    const additionalImages = [...new Set(gallery.filter(Boolean))]
+      .filter((f) => f !== p.icon)
+      .slice(0, 10);
+    const productType = FLOOR_SCRUBBER_SUBCAT_RE.test(p.subcategory_name || '')
+      ? FLOOR_SCRUBBER_PRODUCT_TYPE
+      : [p.category_name, p.subcategory_name].filter(Boolean).join(' > ');
     const identifierMissing = !p.brand; // нет бренда → нет и MPN/GTIN, которым можно верить
     const googleCategory = (p.subcategory_google_category && String(p.subcategory_google_category).trim())
       || GOOGLE_CATEGORY_BY_SUBCAT[p.subcategory_name] || null;
@@ -1525,6 +1561,7 @@ async function merchantFeed(req) {
       '    <description>' + esc(clip(p.description || p.name, 5000)) + '</description>\n' +
       '    <link>' + esc(base + productPath(p)) + '</link>\n' +
       (p.icon ? '    <g:image_link>' + esc(base + '/icons/' + p.icon) + '</g:image_link>\n' : '') +
+      additionalImages.map((f) => '    <g:additional_image_link>' + esc(base + '/icons/' + f) + '</g:additional_image_link>\n').join('') +
       // Раньше тут всегда стояло "in stock" независимо от p.in_stock — это расходилось с
       // schema.org-разметкой на самой странице товара (см. availability чуть выше в этом
       // файле), а когда у Google в фиде "в наличии", а на странице товара — "нет в наличии",

@@ -1,41 +1,64 @@
 <!-- HERO -->
 <section class="hero-section" id="heroSlider">
   <div class="hero-text">
-    <p class="hero-title">Профессиональное<br>оборудование<br>для бизнеса</p>
+    <!-- <div class="hero-label">Комплексные решения</div> -->
+    <p class="hero-title">Оборудование<br>для <span class="hero-title-accent">автомоек, СТО</span><br><span class="hero-title-accent">и клининга</span></p>
     <p class="hero-sub">Комплексное решение для автосалонов, СТО,<br>клининга и промышленности по всему Казахстану</p>
     <div class="hero-buttons">
       <a class="btn-catalog" href="/catalog" onclick="return heroGo('all','')">Смотреть каталог</a>
+      <a class="btn-consult-outline" href="https://www.youtube.com/playlist?list=PLHSPdRzjA1d4" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Смотреть проекты
+      </a>
+    </div>
+    <div class="hero-perks">
+      <div class="hero-perk">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="7" width="13" height="10"/><path d="M14 10h4l3 3v4h-7z"/><circle cx="5.5" cy="19.5" r="1.8"/><circle cx="17.5" cy="19.5" r="1.8"/></svg>
+        <span>Поставка<br>по Казахстану</span>
+      </div>
+      <div class="hero-perk">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 1 5.4-5.4l-2.6 2.6-2-2z"/></svg>
+        <span>Монтаж<br>и запуск</span>
+      </div>
+      <div class="hero-perk">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.04 1.56V21a2 2 0 0 1-4 0v-.09A1.7 1.7 0 0 0 9 19.35a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.65 15a1.7 1.7 0 0 0-1.56-1.04H3a2 2 0 0 1 0-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.65a1.7 1.7 0 0 0 1.04-1.56V3a2 2 0 0 1 4 0v.09A1.7 1.7 0 0 0 15 4.65a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.35 9a1.7 1.7 0 0 0 1.56 1.04H21a2 2 0 0 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg>
+        <span>Сервисное<br>обслуживание</span>
+      </div>
+      <div class="hero-perk">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>Гарантия<br>и поддержка</span>
+      </div>
     </div>
   </div>
 
   <div class="hero-image">
     <a class="hero-slide-img is-active" href="/catalog/klining/polomoechnye-mashiny"
        onclick="return heroGo('klining','polomoechnye-mashiny')">
-      <img src="/assets/icons/hero-polo.jpg" alt="Поломоечные машины" fetchpriority="high"
+      <img src="/assets/icons/hero-polo.png" alt="Поломоечные машины" fetchpriority="high"
            onerror="this.onerror=null;this.src='/assets/icons/banner.png'">
       <span class="hero-slide-cap">Поломоечные машины</span>
     </a>
     <a class="hero-slide-img" href="/catalog/klining/podmetalnye-mashiny"
        onclick="return heroGo('klining','podmetalnye-mashiny')">
-      <img src="/assets/icons/hero-podmet.jpg" alt="Подметальные машины"
+      <img src="/assets/icons/hero-podmet.png" alt="Подметальные машины"
            onerror="this.onerror=null;this.src='/assets/icons/banner.png'">
       <span class="hero-slide-cap">Подметальные машины</span>
     </a>
     <a class="hero-slide-img" href="/catalog/avtomojka"
        onclick="return heroGo('avtomojka','')">
-      <img src="/assets/icons/hero-avto.jpg" alt="Оборудование для автомойки"
+      <img src="/assets/icons/hero-avto.png" alt="Оборудование для автомойки"
            onerror="this.onerror=null;this.src='/assets/icons/banner.png'">
       <span class="hero-slide-cap">Оборудование для автомойки</span>
     </a>
     <a class="hero-slide-img" href="/catalog/sto"
        onclick="return heroGo('sto','')">
-      <img src="/assets/icons/hero-sto.jpg" alt="Оборудование для СТО и автосервиса"
+      <img src="/assets/icons/hero-sto.png" alt="Оборудование для СТО и автосервиса"
            onerror="this.onerror=null;this.src='/assets/icons/banner.png'">
       <span class="hero-slide-cap">Оборудование для СТО и автосервиса</span>
     </a>
     <a class="hero-slide-img" href="/catalog/avtomojka/avtomaticheskie-moyki-dlya-mashin-robotizirovann"
        onclick="return heroGo('avtomojka','avtomaticheskie-moyki-dlya-mashin-robotizirovann')">
-      <img src="/assets/icons/hero-avtomatic.jpg" alt="Автоматические автомойки"
+      <img src="/assets/icons/hero-avtomatic.png" alt="Автоматические автомойки"
            onerror="this.onerror=null;this.src='/assets/icons/banner.png'">
       <span class="hero-slide-cap">Автоматические автомойки</span>
     </a>

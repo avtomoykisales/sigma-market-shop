@@ -97,6 +97,23 @@
     }
     updateRegisterNudge(total);
     updateEarnPreview(total - bonusUsed);
+    updateOnlinePaymentOption(total - bonusUsed);
+  }
+
+  // Онлайн-оплата картой недоступна при нулевой сумме к оплате (например, в корзине
+  // только товары "цена по запросу" — банк такой платёж не примет, код ошибки
+  // "неверная сумма", см. /api/orders на сервере — там та же проверка продублирована).
+  // Плюс сам переключатель в админке ("Настройки" → "Оплата картой онлайн") — см. ниже.
+  var onlinePaymentEnabledInSettings = true;
+  function updateOnlinePaymentOption(payTotal) {
+    var onlineRadio = document.querySelector('input[name="coPayment"][value^="Онлайн оплата картой"]');
+    if (!onlineRadio) return;
+    var show = onlinePaymentEnabledInSettings && payTotal > 0;
+    onlineRadio.closest('label').style.display = show ? '' : 'none';
+    if (!show && onlineRadio.checked) {
+      var next = document.querySelector('input[name="coPayment"]:not([value^="Онлайн оплата картой"])');
+      if (next) next.checked = true;
+    }
   }
 
   // Имя/телефон/email вошедшего клиента уже известны — подставляем их и блокируем
@@ -159,8 +176,36 @@
         items: JSON.stringify(cart.map(function (i) { return { id: i.id, name: i.name, qty: i.qty, price: i.price || 0 }; })),
         useBonus: cartBonusToUse(total),
         website: $('coWebsite').value,
-        paymentMethod: paymentMethod, deliveryMethod: deliveryMethod
+        paymentMethod: paymentMethod, deliveryMethod: deliveryMethod,
+        // Данные браузера для 3D-Secure (M_INFO) — см. bcc-pay.js. Нужны, только если
+        // выбрана онлайн-оплата картой, но отправляем их всегда — лишних данных сервер
+        // просто не использует, а код проще, чем два разных набора полей запроса.
+        clientInfo: {
+          screenHeight: screen.height, screenWidth: screen.width, colorDepth: screen.colorDepth,
+          javaEnabled: !!(navigator.javaEnabled && navigator.javaEnabled()),
+          language: navigator.language || 'ru-RU',
+          tz: new Date().getTimezoneOffset(),
+          userAgent: navigator.userAgent
+        }
       });
+      if (res.bccPay) {
+        // Онлайн-оплата картой — заказ уже создан (как "ожидает оплаты"), а дальше
+        // браузер клиента сам отправляет подписанный запрос прямо на страницу банка
+        // (это требование банка — такие запросы нельзя слать с сервера, см. bcc-pay.js).
+        // Номер карты клиент вводит там же, у нас на сайте этого поля никогда не было.
+        setCart([]);
+        var form = document.createElement('form');
+        form.method = 'POST';
+        form.action = res.bccPay.url;
+        Object.keys(res.bccPay.fields).forEach(function (k) {
+          var inp = document.createElement('input');
+          inp.type = 'hidden'; inp.name = k; inp.value = res.bccPay.fields[k] == null ? '' : res.bccPay.fields[k];
+          form.appendChild(inp);
+        });
+        document.body.appendChild(form);
+        form.submit();
+        return;
+      }
       if (res.success) {
         // Та же конверсия Google Ads, что отправлялась раньше при оформлении прямо из попапа корзины.
         if (window.GADS_ID) {
@@ -204,6 +249,12 @@
     // Настройки бонусной программы тоже приходят асинхронно — как только пришли,
     // пересчитываем "Зарегистрируйтесь и получите…" для гостя.
     ensureSettings().then(renderSummary);
+    // Онлайн-оплату картой можно выключить в админке («Настройки» → «Оплата картой
+    // онлайн») — например, пока идёт обкатка с банком. См. updateOnlinePaymentOption.
+    ensureSettings().then(function (s) {
+      onlinePaymentEnabledInSettings = !(s.online_payment && s.online_payment.enabled === false);
+      renderSummary();
+    });
 
     // Заявка "Запросить КП" (см. requestModal в product.js) кладёт сюда готовый текст
     // перед переходом на эту страницу — одноразовое использование.

@@ -1,7 +1,10 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 
-const dbPath = path.join(__dirname, 'sigma.db');
+// DB_PATH — для тестового сайта (dev.b2btech.kz), который может работать из того же
+// каталога, что и боевой (через git worktree), но ОБЯЗАН писать в свой файл, не в
+// боевую базу. На бою переменная не задана — поведение как раньше, sigma.db рядом с кодом.
+const dbPath = process.env.DB_PATH ? path.resolve(process.env.DB_PATH) : path.join(__dirname, 'sigma.db');
 const db = new sqlite3.Database(dbPath);
 
 // Promisified helpers
@@ -763,6 +766,38 @@ db.serialize(async () => {
     await db.runAsync(`INSERT OR REPLACE INTO settings (key, value) VALUES ('subcat_tree_v1','done')`);
     console.log('✅ Иерархия подкатегорий восстановлена');
   }
+
+  // ---- Оплата картой онлайн через Bank CenterCredit (см. bcc-pay.js) ----
+  // payment_status: NULL (не онлайн-оплата) | 'pending' | 'paid' | 'failed'.
+  // payment_ref — RRN/номер транзакции от банка, для сверки с банковской выпиской.
+  await addCol('orders', 'payment_provider', 'TEXT');
+  await addCol('orders', 'payment_status', 'TEXT');
+  await addCol('orders', 'payment_ref', 'TEXT');
+  await addCol('orders', 'payment_paid_at', 'TEXT');
+  // Для возврата/отмены (см. /api/admin/orders/:id/bcc-refund) банку нужно сослаться
+  // на исходную операцию строго по RRN+INT_REF — их получаем из того же уведомления
+  // об оплате, что и payment_ref, но хранить нужно оба отдельно (возврату мало одного).
+  // payment_amount — сумма, которая реально ушла в банк при оплате: берём её отдельно
+  // от orders.total на случай, если админ потом исправит сумму заказа вручную — возврат
+  // должен ссылаться на то, что банк реально списал, а не на то, что сейчас в заявке.
+  await addCol('orders', 'payment_rrn', 'TEXT');
+  await addCol('orders', 'payment_int_ref', 'TEXT');
+  await addCol('orders', 'payment_amount', 'REAL');
+  // refund_status: NULL (возврата не было) | 'pending' | 'done' | 'failed'.
+  await addCol('orders', 'refund_status', 'TEXT');
+  await addCol('orders', 'refund_amount', 'REAL');
+  await addCol('orders', 'refunded_at', 'TEXT');
+  // Сырые уведомления от банка (NOTIFY_URL/BACKREF) — точный состав полей в ответе банк
+  // в документации явно не перечисляет, поэтому логируем всё как есть: если оплата не
+  // засчиталась или тип платежа не распознался, по этим записям видно, что реально
+  // прислал банк, без необходимости переспрашивать поддержку itsup-ecom@bcc.kz заранее.
+  await db.runAsync(`CREATE TABLE IF NOT EXISTS bcc_payment_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER,
+    direction TEXT,
+    raw_body TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  )`);
 });
 
 module.exports = db;

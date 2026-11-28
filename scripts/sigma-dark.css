@@ -1,0 +1,55 @@
+/* SIGMA MARKET — dark theme overrides. Load after style.css. */
+:root[data-theme="dark"] {
+  --page-bg: #0D1718;
+  --bg: #111F20;
+  --white: #172625;
+  --green: #426B29;
+  --green-dark: #83A95A;
+  --accent: #E5C34B;
+  --border: #2B3C39;
+  --text: #F4F6F5;
+  --text-muted: #A8B5B0;
+}
+:root[data-theme="dark"] body.shop .site-header,
+:root[data-theme="dark"] body.shop .nav-row { background: #0B1718; border-bottom: 1px solid #263633; }
+:root[data-theme="dark"] body.shop .nav-link--catalog { background: #426B29; color: #fff; }
+:root[data-theme="dark"] body.shop .nav-link--catalog:hover { background: #355722; color: #fff; }
+:root[data-theme="dark"] body.shop .hero-section { position: relative; isolation: isolate; height: clamp(350px, 32vw, 520px); background: #0D1718; }
+:root[data-theme="dark"] body.shop .hero-text { z-index: 3; flex: 0 1 46%; max-width: 680px; }
+:root[data-theme="dark"] body.shop .hero-text .hero-title { font-size: clamp(32px, 3.2vw, 54px); font-weight: 800; line-height: 1.12; text-shadow: none; }
+:root[data-theme="dark"] body.shop .hero-text .hero-sub { font-size: 16px; line-height: 1.6; color: #D0DAD5; }
+:root[data-theme="dark"] body.shop .hero-image { position: absolute; inset: 0; background: transparent; }
+:root[data-theme="dark"] body.shop .hero-image img { object-position: right center; }
+:root[data-theme="dark"] body.shop .hero-image::before { inset: 0; width: 100%; background: linear-gradient(110deg,#0D1718 0%,#102820 30%,#254B32 48%,#426B29 60%); clip-path: polygon(0 0, 55% 0, 39% 100%, 0 100%); }
+:root[data-theme="dark"] body.shop .hero-slide-cap { left: 55%; padding-right: 110px; }
+:root[data-theme="dark"] body.shop .hero-image .carousel-btn { z-index: 4; background: #0D171899; border: 1px solid #ffffff80; }
+:root[data-theme="dark"] body.shop .hero-image .carousel-btn.prev { left: auto; right: 78px; }
+:root[data-theme="dark"] body.shop .hero-image .carousel-btn.next { right: 24px; }
+:root[data-theme="dark"] body.shop .hero-image .carousel-btn img { filter: brightness(0) invert(1); }
+:root[data-theme="dark"] body.shop .hero-dot { background: #ffffff66; }
+:root[data-theme="dark"] body.shop .hero-dot.is-active { background: var(--accent); }
+:root[data-theme="dark"] body.shop .hero-text .btn-catalog { background: var(--accent); color: #152019; }
+:root[data-theme="dark"] body.shop .hero-text .btn-catalog:hover { background: #D4B13A; }
+:root[data-theme="dark"] body.shop .section-title { font-weight: 800; font-size: clamp(22px,2.5vw,32px); text-shadow: none; }
+:root[data-theme="dark"] body.shop .section-label { color: #A8BD8A; }
+:root[data-theme="dark"] body.shop :is(.product-card,.subcat-slide) { --white: #fff; --black: #152019; --text: #152019; --text-muted: #59665F; --border: #E1E6E2; --green-light: #EDF2ED; --green-dark: #254B32; background: #fff; color: #152019; border-radius: 14px; }
+:root[data-theme="dark"] body.shop .card-img-wrap { margin: 0; background: #fff; border-radius: 14px; }
+:root[data-theme="dark"] body.shop .card-name { font-size: 16px; line-height: 1.35; }
+:root[data-theme="dark"] body.shop .card-price { font-size: 20px; }
+:root[data-theme="dark"] body.shop .card-price.card-price-sale { color: #C0282E; }
+:root[data-theme="dark"] body.shop .btn-detail img { filter: none; }
+:root[data-theme="dark"] body.shop .subcat-slide-icon { background: #fff; }
+:root[data-theme="dark"] body.shop .subcat-slide-icon img { object-fit: contain; }
+:root[data-theme="dark"] body.shop .consult-text p,
+:root[data-theme="dark"] body.shop .cf-field input { color: var(--text); }
+:root[data-theme="dark"] body.shop .stat-sep { background: var(--border); }
+:root[data-theme="dark"] body.shop :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media(max-width:768px) {
+  :root[data-theme="dark"] body.shop .hero-section { height: auto; min-height: 350px; }
+  :root[data-theme="dark"] body.shop .hero-text { flex: 0 1 85%; padding: 32px 20px 64px; }
+  :root[data-theme="dark"] body.shop .hero-text .hero-title { font-size: 28px; }
+  :root[data-theme="dark"] body.shop .hero-text .hero-sub { font-size: 14px; }
+  :root[data-theme="dark"] body.shop .hero-image::before { display: block; clip-path: none; background: linear-gradient(90deg,#0D1718F5,#0D171899 70%,#0D171833); }
+  :root[data-theme="dark"] body.shop .hero-slide-cap { display: none; }
+  :root[data-theme="dark"] body.shop .hero-image .carousel-btn { top: auto; bottom: 32px; transform: none; width: 32px; height: 32px; }
+}

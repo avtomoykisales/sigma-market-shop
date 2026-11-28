@@ -4,8 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Профессиональное оборудование для автомоек, СТО и клининга в Казахстане</title>
-<link rel="preload" href="/fonts/AvantGardeGothicC-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Основной шрифт — Inter (текст), Lora (заголовки), см. style.css -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css?v={{V}}">
+<script>
+// Тёмная тема: ставим атрибут ДО отрисовки страницы (инлайн, в <head>), иначе был бы
+// виден короткий "блик" светлого фона перед тем как JS из site.js применит тёмную тему.
+try {
+  var _t = localStorage.getItem("theme");
+  if (!_t) _t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (_t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+} catch (e) {}
+</script>
 </head>
 <body class="shop">
 <script>
@@ -553,6 +565,11 @@ async function loadCategories() {
 // и здесь (на случай если catalogView уже был на странице), и из showCatalog() —
 // чтобы вкладки точно появились, даже если каталог подгрузился позже первого захода.
 const CAT_SHORT = { avtomojka: 'Автомойка', sto: 'СТО и автосервис', klining: 'Клининг' };
+const CAT_DESC = {
+  avtomojka: 'Портальные мойки, АВД, пылесосы, пена',
+  sto: 'Подъёмники, шиномонтаж, компрессоры',
+  klining: 'Поломоечные, подметальные машины и пылесосы'
+};
 function renderCatTabs() {
   const tabs = document.getElementById('catTabs');
   if (!tabs || tabs.dataset.filled) return;
@@ -579,8 +596,12 @@ async function loadHomeSubcats() {
   wrap.style.display = '';
   track.innerHTML = cats.map(c => `
     <a class="subcat-slide subcat-slide--cat" href="/catalog/${esc(c.slug)}" onclick="showCatalog('${esc(c.slug)}');return false;">
+      <div class="subcat-slide-body">
+        <div class="subcat-slide-name">${CAT_SHORT[c.slug] || c.name}</div>
+        ${CAT_DESC[c.slug] ? `<div class="subcat-slide-desc">${CAT_DESC[c.slug]}</div>` : ''}
+        <span class="subcat-slide-arrow" aria-hidden="true">→</span>
+      </div>
       ${iconImg(c.icon, c.name)}
-      <div class="subcat-slide-name">${c.name}</div>
     </a>`).join('');
   track.onscroll = updateHomeSubcatBtns;
   requestAnimationFrame(updateHomeSubcatBtns);
@@ -626,7 +647,12 @@ function scrollToView(id) {
   // Performance) — откладываем чтение на следующий кадр, когда браузер и так считает
   // лейаут сам, без принудительного запроса.
   requestAnimationFrame(() => {
-    const y = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 72);
+    // Отступ — реальная высота липкой шапки (а не захардкоженное число): после
+    // редизайна шапка стала в два ряда и выше, фиксированные 72px оставляли
+    // баннер главной торчать полоской сверху при переходе на другой экран.
+    const header = document.querySelector('.site-header');
+    const headerH = header ? header.offsetHeight : 72;
+    const y = Math.max(0, el.getBoundingClientRect().top + window.scrollY - headerH - 8);
     instantScrollTo(0, y);
   });
 }

@@ -4,7 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Оформление заказа — SIGMA MARKET</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Основной шрифт — Inter (текст), Lora (заголовки), см. style.css -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css?v={{V}}">
+<script>
+// Тёмная тема: ставим атрибут ДО отрисовки страницы (инлайн, в <head>), иначе был бы
+// виден короткий "блик" светлого фона перед тем как JS из site.js применит тёмную тему.
+try {
+  var _t = localStorage.getItem("theme");
+  if (!_t) _t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (_t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+} catch (e) {}
+</script>
 </head>
 <body class="shop subpage">
 
@@ -53,7 +66,8 @@
           <div class="checkout-block">
             <h3>Способ оплаты</h3>
             <div class="payment-methods">
-              <label><input type="radio" name="coPayment" value="Оплата по счёту (для юр. лиц)" checked> Оплата по счёту (для юр. лиц)</label>
+              <label><input type="radio" name="coPayment" value="Онлайн оплата картой (Visa/Mastercard)" checked>💳 Онлайн оплата картой (Visa/Mastercard)</label>
+              <label><input type="radio" name="coPayment" value="Оплата по счёту (для юр. лиц)">Оплата по счёту (для юр. лиц)</label>
               <label><input type="radio" name="coPayment" value="POS-Терминал(Visa/MasterCard)">POS-Терминал(Visa/MasterCard)</label>
               <label><input type="radio" name="coPayment" value="Наличными">Наличными</label>
             </div>

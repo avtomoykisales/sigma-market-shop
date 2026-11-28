@@ -4,7 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>О нас — SIGMA MARKET</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Основной шрифт — Inter (текст), Lora (заголовки), см. style.css -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css?v={{V}}">
+<script>
+// Тёмная тема: ставим атрибут ДО отрисовки страницы (инлайн, в <head>), иначе был бы
+// виден короткий "блик" светлого фона перед тем как JS из site.js применит тёмную тему.
+try {
+  var _t = localStorage.getItem("theme");
+  if (!_t) _t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (_t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+} catch (e) {}
+</script>
 </head>
 <body class="shop subpage">
 
@@ -13,15 +26,12 @@
 <!-- partial:hero -->
 
 <main>
-  <section class="section">
-    <div class="container">
+    <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h1 class="section-title">SIGMA MARKET — оборудование для автомоек, СТО и клининга в Казахстане</h1>
       </div></div>
-      </div>
-    </section>
-    <section class="section">
-      <div class="container">
+    </div>
+    <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <p><strong>SIGMA MARKET</strong> — компания, специализирующаяся на оснащении автомоек, СТО и предприятий профессиональным оборудованием в Казахстане.</p>
         <p>
@@ -48,11 +58,7 @@
         </p>
       </div></div>
       </div>
-    </section>
-
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>Автомойка под ключ</h2>
 
@@ -84,11 +90,8 @@
         </p>
       </div></div>
       </div>
-    </section>
 
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>Проектирование автомоек</h2>
 
@@ -117,11 +120,8 @@
         </p>
       </div></div>
       </div>
-    </section>
 
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>Монтаж и установка оборудования для автомоек</h2>
 
@@ -144,11 +144,8 @@
         </p>
       </div></div>
       </div>
-    </section>
 
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>Автоматические и роботизированные автомойки</h2>
 
@@ -190,7 +187,7 @@
             </li>
             <li>
               <a href="/catalog/avtomojka/moyki-vysokogo-davleniya-dlya-avto">
-               оборудование для моек самообслуживания;
+               оборудование для автомоек;
               </a>
             </li>
             <li>
@@ -204,11 +201,8 @@
         </ul>
       </div></div>
       </div>
-    </section>
 
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>Оснащение автомойки</h2>
 
@@ -257,7 +251,7 @@
             </li>
             <li>
               <a href="/catalog/avtomojka/moyki-vysokogo-davleniya-dlya-avto">
-               оборудование для мойки самообслуживания;
+               оборудование для мойки;
               </a>
             </li>
             <li> 
@@ -274,11 +268,8 @@
         </p>
       </div></div>
       </div>
-    </section>
 
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>Оборудование для СТО и автосервиса</h2>
 
@@ -304,11 +295,8 @@
         </p>
       </div></div>
       </div>
-    </section>
 
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>Оборудование для клининга</h2>
 
@@ -329,11 +317,8 @@
 <p>Мы помогаем определить необходимую производительность оборудования, подобрать подходящую комплектацию и организовать поставку по Казахстану.</p>
       </div></div>
       </div>
-    </section>
 
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>Поставка оборудования по Казахстану</h2>
 
@@ -353,11 +338,8 @@
         </p>
       </div></div>
       </div>
-    </section>
 
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>Сервис и обслуживание автомоек</h2>
 
@@ -379,11 +361,8 @@
         </p>
       </div></div>
       </div>
-    </section>
 
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>Почему SIGMA MARKET</h2>
 
@@ -440,11 +419,8 @@
         </div>
       </div></div>
       </div>
-    </section>
 
-
-    <section class="section">
-      <div class="container">
+      <div class="container" style="padding-top: 20px;">
       <div class="catalog-about-inner"><div class="catalog-about-text">
         <h2>От проекта до работающей автомойки</h2>
 
@@ -464,7 +440,6 @@
 
       </div></div>
       </div>
-    </section>
 </main>
 
 <!-- partial:consult -->

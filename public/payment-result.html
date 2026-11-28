@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Результат оплаты — SIGMA MARKET</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Основной шрифт — Inter (текст), Lora (заголовки), см. style.css -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css?v={{V}}">
+<script>
+// Тёмная тема: ставим атрибут ДО отрисовки страницы (инлайн, в <head>), иначе был бы
+// виден короткий "блик" светлого фона перед тем как JS из site.js применит тёмную тему.
+try {
+  var _t = localStorage.getItem("theme");
+  if (!_t) _t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (_t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+} catch (e) {}
+</script>
+</head>
+<body class="shop subpage">
+
+<!-- partial:header -->
+
+<!-- partial:hero -->
+
+<main>
+  <section class="section">
+    <div class="container">
+      <div class="order-confirm" style="max-width:480px;margin:0 auto">
+        <div class="order-confirm-icon" id="prIcon">⏳</div>
+        <div class="order-confirm-title" id="prTitle">Проверяем статус оплаты…</div>
+        <p class="order-confirm-text" id="prText">Заявка №<span id="prOrderId"></span>. Это обычно занимает несколько секунд.</p>
+        <a class="btn-primary" href="/catalog" style="display:inline-block;width:auto;padding:12px 28px">Вернуться в каталог</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- partial:footer -->
+
+<div class="toast" id="toast"></div>
+<script src="/js/site.js?v={{V}}"></script>
+<script>
+(function () {
+  var orderId = new URLSearchParams(location.search).get('order');
+  document.getElementById('prOrderId').textContent = orderId || '';
+  if (!orderId) {
+    document.getElementById('prIcon').textContent = '⚠️';
+    document.getElementById('prTitle').textContent = 'Номер заказа не найден';
+    document.getElementById('prText').textContent = 'Если оплата прошла, просто свяжитесь с нами — уточним по вашему номеру телефона.';
+    return;
+  }
+  // Источник истины — отдельное server-to-server уведомление от банка (см. /api/payments/
+  // bcc/notify), а не то, с какими параметрами банк вернул сюда браузер клиента (их тут
+  // нет и специально не читаем). Оно может прийти на секунду-другую позже самого
+  // возврата клиента на эту страницу — поэтому опрашиваем статус несколько раз.
+  var attempts = 0;
+  function check() {
+    attempts++;
+    window.apiFetch('/api/payments/bcc/status/' + encodeURIComponent(orderId)).then(function (r) {
+      if (r.status === 'paid') {
+        document.getElementById('prIcon').textContent = '✅';
+        document.getElementById('prTitle').textContent = 'Оплата прошла успешно';
+        document.getElementById('prText').textContent = 'Заявка №' + orderId + ' оплачена. Мы свяжемся с вами в ближайшее время.';
+      } else if (r.status === 'failed') {
+        document.getElementById('prIcon').textContent = '❌';
+        document.getElementById('prTitle').textContent = 'Оплата не прошла';
+        document.getElementById('prText').textContent = 'Заявка №' + orderId + ' осталась неоплаченной. Можно попробовать ещё раз или выбрать другой способ оплаты — свяжитесь с нами.';
+      } else if (attempts < 8) {
+        setTimeout(check, 1500);
+      } else {
+        document.getElementById('prIcon').textContent = '⏳';
+        document.getElementById('prTitle').textContent = 'Банк ещё обрабатывает платёж';
+        document.getElementById('prText').textContent = 'Заявка №' + orderId + '. Обновите страницу через минуту или свяжитесь с нами, если статус долго не меняется.';
+      }
+    }).catch(function () {
+      if (attempts < 8) setTimeout(check, 1500);
+    });
+  }
+  check();
+})();
+</script>
+</body>
+</html>

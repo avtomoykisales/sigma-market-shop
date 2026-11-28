@@ -9,6 +9,7 @@ const bitrix = require('./bitrix');
 const notify = require('./notify');
 const auth = require('./auth');
 const kp = require('./kp');
+const bccPay = require('./bcc-pay');
 const crypto = require('crypto');
 const { queryCategories, queryProducts, applyDiscount } = require('./queries');
 
@@ -400,6 +401,10 @@ async function buildPublicSettings() {
     // Только то, что безопасно отдавать на фронт — username публичный (виден всем в
     // Telegram), сам токен бота (TELEGRAM_BOT_TOKEN) остаётся только в окружении сервера.
     telegram: { enabled: !!(s.telegram && s.telegram.enabled), bot_username: (s.telegram && s.telegram.bot_username) || '' },
+    // Онлайн-оплата картой (BCC, см. bcc-pay.js) — можно включить/выключить в админке
+    // («Настройки» → «Оплата картой онлайн»), например пока идёт обкатка с банком.
+    // По умолчанию включена (так и было до появления этого переключателя).
+    online_payment: { enabled: !(s.online_payment && s.online_payment.enabled === false) },
   };
 }
 app.get('/api/settings', async (req, res) => {
@@ -819,16 +824,24 @@ app.post('/api/reviews', async (req, res) => {
 });
 
 // ==================== ORDERS ====================
-// Варианты способа оплаты на шаге оформления заказа в корзине — публичный чекаут
-// не проводит настоящую онлайн-оплату (каталог с индивидуальным расчётом цены), но должен
-// быть полноценным оформлением заказа с явным выбором способа оплаты и доставки, а не просто
-// формой "оставьте телефон" — см. public/index.html #cartPanel .order-form.
-const CHECKOUT_PAYMENT_METHODS = ['Оплата по счёту (для юр. лиц)', 'POS-Терминал(Visa/MasterCard) или QR', 'Наличными'];
+// Варианты способа оплаты на шаге оформления заказа в корзине — должен быть полноценным
+// оформлением заказа с явным выбором способа оплаты и доставки, а не просто формой
+// "оставьте телефон" — см. public/index.html #cartPanel .order-form и checkout.html.
+// "Онлайн оплата картой" — единственный вариант с настоящей онлайн-оплатой прямо при
+// оформлении (через BCC, см. bcc-pay.js); остальные — оплата оффлайн/позже, как раньше.
+const PAY_ONLINE_CARD = 'Онлайн оплата картой (Visa/Mastercard)';
+const CHECKOUT_PAYMENT_METHODS = ['Оплата по счёту (для юр. лиц)', 'POS-Терминал(Visa/MasterCard) или QR', 'Наличными', PAY_ONLINE_CARD];
 const CHECKOUT_DELIVERY_METHODS = ['Доставка по Казахстану', 'Самовывоз'];
 app.post('/api/orders', async (req, res) => {
   try {
     const { name, phone, email, city, message, items } = req.body;
-    const paymentMethod = CHECKOUT_PAYMENT_METHODS.includes(req.body.paymentMethod) ? req.body.paymentMethod : CHECKOUT_PAYMENT_METHODS[0];
+    const settings = await getSettings();
+    // Если онлайн-оплату выключили в админке («Настройки» → «Оплата картой онлайн»),
+    // этот вариант недоступен даже при прямом запросе в обход формы на сайте — не
+    // только скрыт на фронте (см. checkout.js).
+    const onlinePaymentOn = !(settings.online_payment && settings.online_payment.enabled === false);
+    const allowedPaymentMethods = onlinePaymentOn ? CHECKOUT_PAYMENT_METHODS : CHECKOUT_PAYMENT_METHODS.filter(m => m !== PAY_ONLINE_CARD);
+    const paymentMethod = allowedPaymentMethods.includes(req.body.paymentMethod) ? req.body.paymentMethod : allowedPaymentMethods[0];
     const deliveryMethod = CHECKOUT_DELIVERY_METHODS.includes(req.body.deliveryMethod) ? req.body.deliveryMethod : CHECKOUT_DELIVERY_METHODS[0];
     // Антибот: скрытое поле "website" реальный человек не видит и не заполняет — его
     // трогают только боты, читающие форму по коду страницы (см. #oWebsite в index.html).
@@ -886,18 +899,25 @@ app.post('/api/orders', async (req, res) => {
     // только когда заказ подтвердят выполненным (см. /api/admin/orders/:id/complete):
     // если заказ отменят, бонус останется нетронутым, его не придётся вручную возвращать.
     const customer = await getCustomerByToken(req);
-    const s = await getSettings();
-    const bonusCfg = s.bonus || {};
+    const bonusCfg = settings.bonus || {};
     let usedBonus = 0;
     if (customer && bonusCfg.enabled) {
       usedBonus = Math.max(0, Math.min(Number(req.body.useBonus) || 0, customer.bonus_balance, total));
       if (usedBonus > 0) total -= usedBonus;
     }
 
+    // Нулевая сумма — например, в корзине только товар "цена по запросу" — банк её
+    // не примет (код ошибки 13 "неверная сумма"), и заказ с вечно висящей "ожидает
+    // оплаты" никому не нужен. Просим выбрать другой способ оплаты, не создавая заказ.
+    if (paymentMethod === PAY_ONLINE_CARD && !(total > 0)) {
+      return res.status(400).json({ error: 'Для товаров "цена по запросу" онлайн-оплата недоступна — выберите другой способ оплаты, менеджер свяжется и уточнит стоимость' });
+    }
+    const paymentProvider = paymentMethod === PAY_ONLINE_CARD ? 'bcc' : null;
     const result = await db.runAsync(
-      `INSERT INTO orders (name, phone, email, city, message, items, total, customer_id, ip, payment_method, delivery_method, bonus_requested)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [name, phone, email || '', city || '', message || '', itemsStr, total, customer ? customer.id : null, clientIp(req), paymentMethod, deliveryMethod, usedBonus]
+      `INSERT INTO orders (name, phone, email, city, message, items, total, customer_id, ip, payment_method, delivery_method, bonus_requested, payment_provider, payment_status, payment_amount)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [name, phone, email || '', city || '', message || '', itemsStr, total, customer ? customer.id : null, clientIp(req), paymentMethod, deliveryMethod, usedBonus,
+       paymentProvider, paymentProvider ? 'pending' : null, paymentProvider ? total : null]
     );
 
     // Бонус за заказ начисляется НЕ здесь — только когда заказ подтверждён менеджером
@@ -914,14 +934,155 @@ app.post('/api/orders', async (req, res) => {
         }).then(id => console.log('Bitrix24: лид создан #' + id))
           .catch(e => console.error('Bitrix24 lead failed:', e.message));
       }
-      notify.notifyOrder({ id: result.lastID, name, phone, email, city, message, items: itemsStr, total, paymentMethod, deliveryMethod })
-        .catch(e => console.error('Order notify failed:', e.message));
+      // Заказ с онлайн-оплатой картой уведомляем только ПОСЛЕ реального подтверждения
+      // оплаты (см. /api/payments/bcc/notify) — иначе придёт уведомление "новый заказ"
+      // даже если клиент на странице банка передумал и не заплатил.
+      if (!paymentProvider) {
+        notify.notifyOrder({ id: result.lastID, name, phone, email, city, message, items: itemsStr, total, paymentMethod, deliveryMethod })
+          .catch(e => console.error('Order notify failed:', e.message));
+      }
     }).catch(() => {});
 
-    res.json({ success: true, orderId: result.lastID, bonusUsed: usedBonus });
+    const resp = { success: true, orderId: result.lastID, bonusUsed: usedBonus };
+    if (paymentProvider === 'bcc') {
+      // На проде SITE_URL всегда задан явно (см. ecosystem.config.js) — https://b2btech.kz
+      // берём как запасной вариант только при локальной разработке (NODE_ENV не
+      // 'production'), и то подставляем localhost, а не боевой адрес. Иначе при
+      // тестировании с ноутбука BACKREF/NOTIFY_URL уходили бы на боевой сайт — и если
+      // бы банк прислал туда реальное подтверждение, он мог бы пометить оплаченным
+      // случайно совпавший по номеру чужой боевой заказ.
+      const siteUrl = (process.env.SITE_URL || (process.env.NODE_ENV === 'production' ? 'https://b2btech.kz' : `http://localhost:${PORT}`)).replace(/\/+$/, '');
+      resp.bccPay = bccPay.buildPurchaseFields(
+        { id: result.lastID, total, email, name, phone },
+        {
+          backrefUrl: `${siteUrl}/payment-result?order=${result.lastID}`,
+          notifyUrl: `${siteUrl}/api/payments/bcc/notify`,
+          clientIp: clientIp(req),
+          clientInfo: req.body.clientInfo,
+        }
+      );
+      // Что именно отправили в банк — для отладки (та же таблица, что и для входящих
+      // уведомлений от банка, см. /api/payments/bcc/notify, но direction='initiate').
+      const initiateRaw = JSON.stringify({ url: resp.bccPay.url, fields: resp.bccPay.fields });
+      db.runAsync(
+        `INSERT INTO bcc_payment_log (order_id, direction, raw_body) VALUES (?,?,?)`,
+        [result.lastID, 'initiate', initiateRaw]
+      ).catch(() => {});
+      // То же самое — и в общий "Журнал действий", чтобы не нужно было отдельно
+      // открывать карточку заявки ради "Обмен с банком", когда просто просматриваешь журнал.
+      db.runAsync(
+        `INSERT INTO admin_log (admin, action, label, detail, order_id) VALUES (?,?,?,?,?)`,
+        ['система', 'notify', `Онлайн-оплата начата — заявка №${result.lastID}`, `Отправили в банк: ${initiateRaw}`, result.lastID]
+      ).catch(() => {});
+    }
+    res.json(resp);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
+});
+
+// ==================== ОПЛАТА КАРТОЙ ОНЛАЙН (BCC) ====================
+// Банк шлёт сюда результат оплаты сервер-сервер — отдельно от того, куда вернётся
+// браузер клиента (BACKREF, см. /payment-result ниже). Именно это уведомление, а не
+// браузерный переход, источник истины, что оплата реально прошла (см. комментарий
+// в /api/orders выше и bcc-pay.js).
+app.post('/api/payments/bcc/notify', async (req, res) => {
+  const orderId = Number(req.body.ORDER);
+  try {
+    // Точный состав полей ответа банк в документации не перечисляет целиком — логируем
+    // всё как есть, чтобы по факту первых платежей можно было свериться, не дожидаясь
+    // ответа от поддержки itsup-ecom@bcc.kz.
+    await db.runAsync(
+      `INSERT INTO bcc_payment_log (order_id, direction, raw_body) VALUES (?,?,?)`,
+      [orderId || null, 'notify', JSON.stringify(req.body)]
+    );
+    // Basic Auth — если его передали банку для NOTIFY_URL (см. itsup-ecom@bcc.kz), здесь
+    // же и проверяем. Банк не кладёт в само уведомление отдельную подпись/MAC — без
+    // этой проверки подлинность уведомления подтвердить нечем, поэтому НАСТОЯТЕЛЬНО
+    // нужно настроить Basic Auth на стороне банка перед переходом в боевой режим
+    // (иначе отметить чужой заказ "оплаченным" сможет кто угодно, просто зная его номер).
+    const authUser = process.env.BCC_NOTIFY_AUTH_USER;
+    if (authUser) {
+      const expected = 'Basic ' + Buffer.from(`${authUser}:${process.env.BCC_NOTIFY_AUTH_PASS || ''}`).toString('base64');
+      if (String(req.headers['authorization'] || '') !== expected) {
+        console.error('BCC notify: неверный Basic Auth для заказа', orderId);
+        return res.status(401).send('unauthorized');
+      }
+    }
+    if (orderId) {
+      const order = await db.getAsync('SELECT * FROM orders WHERE id = ?', [orderId]);
+      const success = String(req.body.ACTION) === '0'; // "операция выполнена успешно" (см. раздел КОДЫ ОТВЕТОВ)
+      if (order && order.payment_provider === 'bcc' && order.refund_status === 'pending') {
+        // Заявка уже оплачена и ждёт подтверждения возврата/отмены (см.
+        // /api/admin/orders/:id/bcc-refund) — значит это уведомление про НЕГО, а не
+        // про саму покупку (та уже давно закрыта, raз мы вообще дошли до возврата).
+        // Полный ответ банка — в детали лога целиком (а не только короткое summary),
+        // чтобы при разборе проблемы не нужно было отдельно лезть в "Обмен с банком".
+        const notifyRaw = JSON.stringify(req.body);
+        if (success) {
+          await db.runAsync(`UPDATE orders SET refund_status='done', refunded_at=datetime('now') WHERE id=?`, [orderId]);
+          await db.runAsync(
+            `INSERT INTO admin_log (admin, action, label, detail, order_id) VALUES (?,?,?,?,?)`,
+            ['система', 'notify', `Возврат подтверждён банком — заявка №${orderId}`, `Сумма: ${order.refund_amount || ''} ₸\nОтвет банка: ${notifyRaw}`, orderId]
+          );
+        } else {
+          await db.runAsync(`UPDATE orders SET refund_status='failed' WHERE id=?`, [orderId]);
+          await db.runAsync(
+            `INSERT INTO admin_log (admin, action, label, detail, order_id) VALUES (?,?,?,?,?)`,
+            ['система', 'notify', `Возврат НЕ прошёл — заявка №${orderId}`, `RC: ${req.body.RC || '—'}\nОтвет банка: ${notifyRaw}`, orderId]
+          );
+        }
+      } else if (order && order.payment_provider === 'bcc' && order.payment_status !== 'paid') {
+        const notifyRaw = JSON.stringify(req.body);
+        if (success) {
+          await db.runAsync(
+            `UPDATE orders SET payment_status='paid', payment_ref=?, payment_rrn=?, payment_int_ref=?, payment_paid_at=datetime('now') WHERE id=?`,
+            [req.body.RRN || req.body.INT_REF || null, req.body.RRN || null, req.body.INT_REF || null, orderId]
+          );
+          await db.runAsync(
+            `INSERT INTO admin_log (admin, action, label, detail, order_id) VALUES (?,?,?,?,?)`,
+            ['система', 'notify', `Оплата картой получена — заявка №${orderId}`, `RRN: ${req.body.RRN || '—'}\nОтвет банка: ${notifyRaw}`, orderId]
+          );
+          // Обычное уведомление о новом заказе (WhatsApp/email) нарочно не отправляли при
+          // создании заказа (см. /api/orders) — шлём только теперь, когда оплата подтверждена.
+          notify.notifyOrder({
+            id: order.id, name: order.name, phone: order.phone, email: order.email, city: order.city,
+            message: order.message, items: order.items, total: order.total,
+            paymentMethod: order.payment_method, deliveryMethod: order.delivery_method,
+          }).catch(e => console.error('Order notify (после оплаты) failed:', e.message));
+        } else {
+          await db.runAsync(`UPDATE orders SET payment_status='failed' WHERE id=?`, [orderId]);
+          await db.runAsync(
+            `INSERT INTO admin_log (admin, action, label, detail, order_id) VALUES (?,?,?,?,?)`,
+            ['система', 'notify', `Оплата картой НЕ прошла — заявка №${orderId}`, `RC: ${req.body.RC || '—'}\nОтвет банка: ${notifyRaw}`, orderId]
+          );
+        }
+      }
+    }
+    res.status(200).send('OK');
+  } catch (e) {
+    console.error('BCC notify error:', e.message);
+    res.status(200).send('OK'); // банку всё равно отвечаем 200 — иначе он будет повторять попытки бесконечно из-за нашей же ошибки
+  }
+});
+// Для страницы /payment-result — отдаёт только статус оплаты (без персональных данных),
+// чтобы клиент видел результат, даже если уведомление от банка выше ещё не успело прийти
+// (тогда отдаём то, что есть, 'pending', а страница просто подождёт и спросит ещё раз).
+app.get('/api/payments/bcc/status/:orderId', async (req, res) => {
+  try {
+    const order = await db.getAsync('SELECT id, payment_status, total FROM orders WHERE id = ?', [req.params.orderId]);
+    if (!order) return res.status(404).json({ error: 'Не найдено' });
+    res.json({ status: order.payment_status || 'pending', total: order.total });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// BACKREF (куда банк возвращает браузер клиента после оплаты) может прийти и POST'ом
+// (автосабмит формы) — обычный статический роутинг ниже отдаёт .html только по GET,
+// поэтому для POST нужен отдельный обработчик с той же страницей. Сам результат оплаты
+// страница узнаёт через /api/payments/bcc/status, а не из параметров этого запроса.
+app.post('/payment-result', (req, res) => {
+  try {
+    res.type('html').send(renderPage(fs.readFileSync(path.join(PUBLIC_DIR, 'payment-result.html'), 'utf8')));
+  } catch (e) { res.status(500).send('Ошибка'); }
 });
 
 // ==================== ЛОГ ОШИБОК НА САЙТЕ ====================
@@ -1888,6 +2049,123 @@ app.get('/api/admin/orders/:id/log', adminAuth, async (req, res) => {
       [req.params.id]
     );
     res.json({ rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// Лог обмена с банком по этой заявке — что именно отправили при оплате ("initiate") и
+// что банк прислал в ответ ("notify"), см. bcc-pay.js и bcc_payment_log в database.js.
+app.get('/api/admin/orders/:id/bcc-log', adminAuth, async (req, res) => {
+  try {
+    const rows = await db.allAsync(
+      `SELECT * FROM bcc_payment_log WHERE order_id = ? ORDER BY id DESC LIMIT 50`,
+      [req.params.id]
+    );
+    res.json({ rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// Возврат оплаты картой — в отличие от самой покупки, это НЕ требует браузера клиента
+// (деньги возвращаются по номеру исходной транзакции RRN/INT_REF, карту заново не
+// вводят) — сервер сам обращается к банку. Только superadmin — это движение реальных
+// денег. См. bcc-pay.js (buildReversalFields) и обсуждение Отмена/Возврат в документации.
+app.post('/api/admin/orders/:id/bcc-refund', adminAuth, requireSuperadmin, async (req, res) => {
+  const orderId = Number(req.params.id);
+  try {
+    const order = await db.getAsync('SELECT * FROM orders WHERE id = ?', [orderId]);
+    if (!order) return res.status(404).json({ error: 'Не найдено' });
+    if (order.payment_provider !== 'bcc' || order.payment_status !== 'paid') {
+      return res.status(400).json({ error: 'Эта заявка не оплачена онлайн картой' });
+    }
+    if (order.refund_status === 'pending') return res.status(400).json({ error: 'Возврат уже в обработке' });
+    if (order.refund_status === 'done') return res.status(400).json({ error: 'Уже возвращено' });
+    if (!order.payment_rrn || !order.payment_int_ref) {
+      return res.status(400).json({ error: 'Нет данных исходной транзакции (RRN/INT_REF) — возврат невозможен' });
+    }
+    // Сумма — вся заявка по умолчанию, но можно и меньше (частичный возврат); банк
+    // поддерживает это и для "Отмены", и для "Возврата" (см. buildReversalFields).
+    const origAmount = Number(order.payment_amount || order.total || 0);
+    const requestedAmount = req.body.amount != null ? Number(req.body.amount) : origAmount;
+    if (!(requestedAmount > 0) || requestedAmount > origAmount) {
+      return res.status(400).json({ error: `Некорректная сумма возврата (должна быть больше 0 и не больше ${origAmount} ₸)` });
+    }
+    // Банк сам рекомендует: в ТОТ ЖЕ день — "Отмена" (TRTYPE=22; мгновенно, но только
+    // если возвращается ПОЛНАЯ сумма — частичная отмена тоже идёт следующим днём), в
+    // любой другой день в пределах 30 дней — "Возврат" (TRTYPE=14, всегда следующим
+    // днём). Дальше 30 дней банк возврат не примет.
+    const paidToday = order.payment_paid_at >= almatyStartOfDay(0);
+    const daysSincePaid = (Date.now() - new Date(order.payment_paid_at.replace(' ', 'T') + 'Z').getTime()) / 86400000;
+    if (!paidToday && daysSincePaid > 30) {
+      return res.status(400).json({ error: 'Прошло больше 30 дней с оплаты — банк через API возврат уже не примет, нужно обращаться в банк напрямую' });
+    }
+    const trtype = paidToday ? 22 : 14;
+    const siteUrl = (process.env.SITE_URL || (process.env.NODE_ENV === 'production' ? 'https://b2btech.kz' : `http://localhost:${PORT}`)).replace(/\/+$/, '');
+    const { url, fields } = bccPay.buildReversalFields(order, {
+      trtype,
+      amount: requestedAmount,
+      notifyUrl: `${siteUrl}/api/payments/bcc/notify`,
+    });
+    await db.runAsync(
+      `INSERT INTO bcc_payment_log (order_id, direction, raw_body) VALUES (?,?,?)`,
+      [orderId, 'refund-initiate', JSON.stringify({ url, fields })]
+    );
+    let bankResponseText = '';
+    try {
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(fields).toString(),
+      });
+      bankResponseText = await r.text();
+    } catch (e) {
+      await db.runAsync(
+        `INSERT INTO bcc_payment_log (order_id, direction, raw_body) VALUES (?,?,?)`,
+        [orderId, 'refund-error', e.message]
+      );
+      return res.status(502).json({ error: 'Не удалось связаться с банком: ' + e.message });
+    }
+    await db.runAsync(
+      `INSERT INTO bcc_payment_log (order_id, direction, raw_body) VALUES (?,?,?)`,
+      [orderId, 'refund-response', bankResponseText || '(пустой ответ)']
+    );
+    // Вопреки документации банка (там пример "нет тела ответа"), на деле банк отвечает
+    // сразу JSON-ом с ACTION/RC — проверено живым тестом против песочницы банка.
+    // Используем это как основной результат (без ожидания отдельного NOTIFY_URL,
+    // которого для возврата/отмены документация вообще не гарантирует), но на всякий
+    // случай сам обработчик /api/payments/bcc/notify ниже тоже умеет досчитать
+    // то же самое — если банк всё же пришлёт уведомление отдельно, оно просто
+    // повторно подтвердит тот же результат, без вреда.
+    let bankResult = null;
+    try { bankResult = JSON.parse(bankResponseText); } catch {}
+    const refundAmount = Number(fields.AMOUNT);
+    const kindLabel = trtype === 22 ? 'Отмена (в тот же день)' : 'Возврат';
+    const sentRaw = JSON.stringify(fields);
+    if (bankResult && String(bankResult.ACTION) === '0') {
+      await db.runAsync(
+        `UPDATE orders SET refund_status='done', refund_amount=?, refunded_at=datetime('now') WHERE id=?`,
+        [refundAmount, orderId]
+      );
+      await db.runAsync(
+        `INSERT INTO admin_log (admin, action, label, detail, order_id) VALUES (?,?,?,?,?)`,
+        [req.admin.username, 'update', `Возврат выполнен — заявка №${orderId}`, `Тип: ${kindLabel}, сумма ${refundAmount} ₸\nОтправили в банк: ${sentRaw}\nОтвет банка: ${bankResponseText}`, orderId]
+      );
+      return res.json({ success: true, done: true, trtype, amount: refundAmount });
+    }
+    if (bankResult && String(bankResult.ACTION) !== '0') {
+      await db.runAsync(`UPDATE orders SET refund_status='failed' WHERE id=?`, [orderId]);
+      const reason = bankResult.RC_TEXT || bankResult.RC || 'неизвестная ошибка';
+      await db.runAsync(
+        `INSERT INTO admin_log (admin, action, label, detail, order_id) VALUES (?,?,?,?,?)`,
+        [req.admin.username, 'update', `Возврат НЕ выполнен — заявка №${orderId}`, `Тип: ${kindLabel}, причина: ${reason}\nОтправили в банк: ${sentRaw}\nОтвет банка: ${bankResponseText}`, orderId]
+      );
+      return res.status(400).json({ error: 'Банк отклонил возврат: ' + reason });
+    }
+    // Ответ пришёл не в ожидаемом виде (не JSON/без ACTION) — не можем сказать точно,
+    // прошло или нет; оставляем "в обработке" и ждём, что банк всё же пришлёт
+    // подтверждение через NOTIFY_URL, см. тот же сценарий ниже.
+    await db.runAsync(`UPDATE orders SET refund_status='pending', refund_amount=? WHERE id=?`, [refundAmount, orderId]);
+    await db.runAsync(
+      `INSERT INTO admin_log (admin, action, label, detail, order_id) VALUES (?,?,?,?,?)`,
+      [req.admin.username, 'update', `Запрошен возврат — заявка №${orderId}`, `Тип: ${kindLabel}, сумма ${refundAmount} ₸ (ответ банка не распознан, ждём подтверждения)\nОтправили в банк: ${sentRaw}\nОтвет банка: ${bankResponseText}`, orderId]
+    );
+    res.json({ success: true, done: false, trtype, amount: refundAmount });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 // То же самое для карточки клиента.

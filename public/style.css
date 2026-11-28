@@ -5,55 +5,100 @@
 
 /* ==================== ОБЩИЕ ПЕРЕМЕННЫЕ ==================== */
 :root {
-  --green: #1B6B37;
+  --green: #426B29;
   --black: #000000;
-  --green-dark: #145429;
-  --green-light: #e8f5ee;
-  --accent: #F4A61B;
+  --green-dark: #173D25;
+  --green-light: #EDF2ED;
+  --accent: #E5C34B;
   --text: #1a1a1a;
   --text-muted: #6b7280;
   --border: #e5e7eb;
   --bg: #f9fafb;
   --white: #ffffff;
+  --page-bg: #ffffff;
   --radius: 10px;
   --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  /* Диагональный градиент баннера на главной — у тёмной темы он фирменный
+     тёмно-зелёный (см. переопределение ниже), у светлой — белый в зелёный. */
+  --hero-grad-1: #FFFFFF;
+  --hero-grad-2: #F2F7F0;
+  --hero-grad-3: #CFE3C8;
+  --hero-grad-4: #426B29;
+  --hero-fade-strong: rgba(255,255,255,.96);
+  --hero-fade-mid: rgba(255,255,255,.6);
+  --hero-fade-soft: rgba(255,255,255,.2);
 }
 
-/* ==================== ШРИФТ ==================== */
-@font-face {
-  font-family: 'AvantGardeGothicC';
-  src: url('/fonts/AvantGardeGothicC-Regular.woff2') format('woff2'),
-       url('/fonts/AvantGardeGothicC-Regular.woff') format('woff');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
+/* Тёмная тема сайта — переключатель в шапке (header.html) ставит атрибут
+   data-theme="dark" на <html> (см. инициализацию и toggle в site.js), выбор
+   запоминается в localStorage. Переопределяем те же переменные — весь
+   остальной CSS ничего не знает о теме и просто продолжает использовать
+   var(--white)/var(--bg)/var(--text) и т.д. как обычно. */
+:root[data-theme="dark"] {
+  --green: #196B36;
+  --black: #F1F5F9;
+  --green-dark: #22C55E;
+  --green-light: #15301f;
+  --accent: #F59E0B;
+  --text: #F1F5F9;
+  --text-muted: #94A3B8;
+  --border: #333335;
+  --bg: #242426;
+  --white: #1C1C1E;
+  --page-bg: #121212;
+  --shadow: 0 2px 16px rgba(0,0,0,0.5);
 }
-@font-face {
-  font-family: 'AvantGardeGothicC';
-  src: url('/fonts/AvantGardeGothicC-Italic.woff2') format('woff2'),
-       url('/fonts/AvantGardeGothicC-Italic.woff') format('woff');
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
+:root[data-theme="dark"] body.shop .product-card:hover { border-color: var(--green-dark); }
+:root[data-theme="dark"] body.shop .card-img-wrap {
+  margin: 10px 10px 0; border-radius: 24px;
+}
+
+body.shop {
+  font-family: 'Lora', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.6;
+}
+body.shop h1,
+body.shop h2,
+body.shop h3,
+body.shop .pv-name,
+body.shop .card-name,
+body.shop .section-title,
+body.shop .hero-title {
+  font-weight: 700; line-height: 1.2;
+}
+body.shop button,
+body.shop input,
+body.shop select,
+body.shop textarea {
+  font-family: 'Lora', 'Georgia', sans-serif;
+}
+body.shop .card-article,
+body.shop .specs-table,
+body.shop .qs-val {
+  font-family: 'Lora', 'IBM Plex Mono', ui-monospace, monospace;
 }
 
 /* ==================== СБРОС ==================== */
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; overflow-x: hidden; }
+html { scroll-behavior: smooth; overflow-x: clip; }
 /* Страховка от горизонтальной прокрутки всей страницы — товары заполняют админы
    (не разработчики): где-то в тексте товара может оказаться длинное слово/число без
    пробела (как уже было с характеристикой без пробела после «х»), и без этой страховки
    оно раздвигает всю страницу вбок на телефоне вместо того, чтобы просто перенестись.
    На html и на body сразу — в Safari на iPhone одного body недостаточно: скрытое за
    экраном боковое меню (.drawer) всё равно расширяло прокручиваемую область страницы,
-   из-за чего контент съезжал и обрезался справа (см. жалобу "поля съехались"). */
-body { overflow-x: hidden; }
+   из-за чего контент съезжал и обрезался справа (см. жалобу "поля съехались").
+   overflow-x: clip, а не hidden — у hidden есть побочный эффект: он заодно
+   переводит overflow-y в auto (так требует спека, раз одна ось не visible),
+   из-за чего body превращался в отдельный скролл-контейнер и ломал position:
+   sticky у шапки (.site-header) — после скролла она переставала прилипать
+   к верху и просто уезжала вместе со страницей. */
+body { overflow-x: clip; }
 body {
-  font-family: 'AvantGardeGothicC', 'Century Gothic', 'Futura', 'Trebuchet MS',
-               -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Lora', 'Georgia', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: var(--bg); color: var(--text);
 }
-button, input, select, textarea { font-family: inherit; }
+button, input, select, textarea { font-family: inherit; color: inherit; }
 a { text-decoration: none; color: inherit; }
 button { cursor: pointer; }
 
@@ -94,7 +139,7 @@ body.admin .toast.show { transform: translateY(0); opacity: 1; }
    =========================================================== */
 
 /* ОБЩИЙ КОНТЕЙНЕР */
-body.shop { background: #fff; }
+body.shop { background: var(--page-bg); }
 body.shop .container { max-width: 100%; margin: 0 auto; padding: 0 60px; }
 
 /* ===== HEADER ===== */
@@ -104,39 +149,88 @@ body.shop .site-header {
   position: sticky; top: 0; z-index: 200;
 }
 body.shop .header-inner {
-  max-width: 100%; margin: 0 auto; padding: 0 48px;
-  display: flex; align-items: center; gap: 20px; height: 68px;
+  max-width: 100%; margin: 0 auto; padding: 0 40px;
+  display: flex; align-items: center; gap: 14px; height: 68px;
 }
 body.shop .logo { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-body.shop .logo-img { height: 50px; width: auto; object-fit: contain; }
+body.shop .logo-img { height: 55px; width: auto; object-fit: contain; }
 body.shop .logo-name { font-size: 20px; font-weight: 900; color: var(--green); letter-spacing: -0.5px; }
-body.shop .main-nav { display: flex; align-items: center; gap: 4px; flex: 1; }
+body.shop .logo-word { display: flex; flex-direction: column; line-height: 1.08; }
+/* "SIGMA" в лого — тем же зелёным градиентом, что и на иконке Σ (фикс. цвета, не
+   завязаны на тему — сам логотип тоже одинаковый в обеих темах). */
+body.shop .logo-word-top {
+  font-size: 16px; font-weight: 900; letter-spacing: 0.5px;
+  background: linear-gradient(135deg, #173D25 0%, #83B344 100%);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
+body.shop .logo-word-bottom { font-size: 16px; font-weight: 900; color: var(--text); letter-spacing: 2px; }
+body.shop .header-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
+
+body.shop .main-nav { display: flex; align-items: center; gap: 2px;  padding-left: 6px;}
 body.shop .nav-link {
-  padding: 7px 10px; font-size: 16px; color: var(--text); border-radius: 6px;
+  position: relative;
+  padding: 9px 9px; font-size: 17px; color: var(--text); border-radius: 8px;
   font-weight: 500; transition: background .2s, color .2s; white-space: nowrap;
 }
 body.shop .nav-link:hover { background: var(--green-light); color: var(--green); }
-body.shop .nav-link.active { color: var(--green); font-weight: 800; background: var(--green-light); }
-body.shop .header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-body.shop .hdr-search {
-  background: none; border: 1.5px solid var(--border); border-radius: 8px;
-  width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
-  cursor: pointer; transition: border-color .2s; font-size: 18px;
+body.shop .nav-link.active { color: #E8B923; font-weight: 800; }
+:root[data-theme="dark"] body.shop .nav-link:hover { color: var(--accent); }
+:root[data-theme="dark"] body.shop .nav-link.active { color: #E8B923; }
+body.shop .nav-link.active::after {
+  content: ""; position: absolute; left: 9px; right: 9px; bottom: 1px; height: 2px;
+  border-radius: 2px; background: #E8B923;
 }
-body.shop .hdr-search:hover { border-color: var(--green); }
-body.shop .hdr-search img { width: 18px; height: 18px; object-fit: contain; }
+body.shop .nav-link--catalog {
+  background: var(--green); color: #fff; border-radius: 8px;
+  padding: 9px 13px;
+}
+body.shop .nav-link--catalog:hover { background: var(--green-dark); color: #fff; }
+body.shop .nav-link--catalog.active { color: var(--accent); font-weight: 600; }
+body.shop .nav-link--catalog.active::after { background: #fff; }
+:root[data-theme="dark"] body.shop .nav-link--catalog.active { color: var(--accent); }
+:root[data-theme="dark"] body.shop .nav-link--catalog.active::after { background: #fff; }
+/* Группа иконок поиска/избранного/сравнения/корзины — без рамки, только иконки. */
+body.shop .hdr-icon-group {
+  display: flex; align-items: stretch; height: 38px; gap: 0;
+}
+body.shop .hdr-icon-group > * {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 0 7px; color: var(--text); border-radius: 8px;
+  transition: background .15s, color .15s;
+}
+body.shop .hdr-icon-group > *:hover { background: var(--green-light); color: var(--green); }
+body.shop .hdr-icon-group svg { flex-shrink: 0; }
+body.shop .hdr-search, body.shop .hdr-compare {
+  background: none; border: none; cursor: pointer;
+}
+/* Переключатель темы — слайдер (трек + бегунок), а не кнопка-иконка. Тему ставит
+   и меняет toggleTheme() в site.js атрибутом data-theme на <html>, слайдер сам
+   анимируется через :root[data-theme="dark"] — JS трогать не нужно. */
+body.shop .hdr-theme { background: none; border: none; padding: 0; cursor: pointer; }
+body.shop .hdr-theme-track {
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  width: 50px; height: 26px; border-radius: 999px; background: var(--border);
+  padding: 0 6px; transition: background .25s;
+}
+body.shop .hdr-theme-ico-light, body.shop .hdr-theme-ico-dark {
+  font-size: 11px; line-height: 1; z-index: 1; opacity: .9;
+}
+body.shop .hdr-theme-knob {
+  position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .25s ease;
+}
+:root[data-theme="dark"] body.shop .hdr-theme-track { background: var(--border); }
+:root[data-theme="dark"] body.shop .hdr-theme-knob { transform: translateX(24px); background: var(--page-bg); }
 body.shop .hdr-consult {
-  background: var(--green); color: white; border: none; border-radius: 8px;
-  height: 38px; padding: 0 18px; font-size: 14px; font-weight: 600; cursor: pointer;
+  background: var(--green); color: #fff; border: none; border-radius: 8px;
+  height: 38px; padding: 0 18px; font-size: 14px; font-weight: 700; cursor: pointer;
   display: flex; align-items: center; transition: background .2s; white-space: nowrap;
 }
 body.shop .hdr-consult:hover { background: var(--green-dark); }
 body.shop .hdr-cart {
-  background: none; border: 1.5px solid var(--border); border-radius: 8px;
-  height: 38px; padding: 0 14px; font-size: 15px; cursor: pointer; position: relative;
-  display: flex; align-items: center; gap: 6px; transition: border-color .2s;
+  background: none; border: none; cursor: pointer; position: relative;
 }
-body.shop .hdr-cart:hover { border-color: var(--green); }
 body.shop .cart-count {
   background: var(--green); color: white; border-radius: 50%;
   width: 18px; height: 18px; display: inline-flex; align-items: center;
@@ -156,7 +250,7 @@ body.shop .search-inner {
 body.shop .search-inner input {
   flex: 1; padding: 11px 16px; border: 1.5px solid var(--border);
   border-radius: 8px; font-size: 15px; outline: none;
-  transition: border-color .2s;
+  transition: border-color .2s; background: var(--white); color: var(--text);
 }
 body.shop .search-inner input:focus { border-color: var(--green); }
 body.shop .search-inner button {
@@ -175,7 +269,7 @@ body.shop .search-suggest-item {
   cursor: pointer;
 }
 body.shop .search-suggest-item:last-child { border-bottom: none; }
-body.shop .search-suggest-item:hover, body.shop .search-suggest-item.active { background: #f4f8f4; }
+body.shop .search-suggest-item:hover, body.shop .search-suggest-item.active { background: var(--green-light); }
 body.shop .search-suggest-item img {
   width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; border-radius: 4px; background: #f7f9f7;
 }
@@ -183,28 +277,36 @@ body.shop .search-suggest-item .ssi-name { flex: 1; font-size: 14px; line-height
 body.shop .search-suggest-item .ssi-price { font-size: 13px; font-weight: 700; color: var(--green-dark); white-space: nowrap; }
 body.shop .search-suggest-more {
   display: block; text-align: center; padding: 10px; font-size: 13.5px; font-weight: 600;
-  color: var(--green-dark); text-decoration: none; background: #f7f9f7; cursor: pointer;
+  color: var(--green-dark); text-decoration: none; background: var(--bg); cursor: pointer;
 }
-body.shop .search-suggest-more:hover { background: #eef3ee; }
+body.shop .search-suggest-more:hover { background: var(--green-light); }
 body.shop .search-suggest-empty { padding: 14px; font-size: 14px; color: var(--muted, #888); text-align: center; }
 
-/* ===== HERO ===== */
+/* ===== HERO =====
+   Одинаковая структура (размеры, full-bleed фото, диагональ) в обеих темах —
+   отличаются только цвета через --hero-grad-N, var(--black), var(--text-muted). */
 body.shop .hero-section {
-  display: flex; align-items: stretch;
+  display: flex; align-items: stretch; position: relative; isolation: isolate;
   height: 350px;
-  background: #f7f9f7; overflow: hidden;
+  background: var(--page-bg); overflow: hidden;
 }
 body.shop .hero-text {
-  flex: 1; padding: 20px 36px 20px 60px; max-width: 580px;
-  position: relative; z-index: 2; align-self: center;
+  flex: 0 1 46%; max-width: 680px; padding: 20px 36px 20px 60px;
+  position: relative; z-index: 3; align-self: center;
 }
+body.shop .hero-label {
+  font-size: 12px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;
+  color: var(--green); margin-bottom: 10px;
+}
+:root[data-theme="dark"] body.shop .hero-label { color: var(--accent); }
 body.shop .hero-text .hero-title {
-  font-size: clamp(20px, 2.8vw, 34px); font-weight: 900;
-  line-height: 1.05; color: var(--black); margin-bottom: 10px;
-  text-shadow: 0.5px 0 0 currentColor, -0.5px 0 0 currentColor;
+  font-size: 34px; font-weight: 700;
+  line-height: 1.12; color: var(--black); margin-bottom: 10px;
 }
+body.shop .hero-title-accent { color: var(--green); }
+:root[data-theme="dark"] body.shop .hero-title-accent { color: white; }
 body.shop .hero-text .hero-sub {
-  font-size: 14px; line-height: 1.45; color: var(--black); margin-bottom: 18px;
+  font-size: 16px; line-height: 1.6; color: var(--text-muted); margin-bottom: 18px;
 }
 body.shop .hero-buttons { display: flex; gap: 14px; flex-wrap: wrap; }
 body.shop .btn-catalog {
@@ -213,15 +315,37 @@ body.shop .btn-catalog {
   cursor: pointer; transition: background .2s;
 }
 body.shop .btn-catalog:hover { background: var(--green-dark); }
+/* В баннере кнопка каталога — акцентная золотая (как на макете), а не зелёная. */
+body.shop .hero-text .btn-catalog { background: var(--accent); color: #152019; }
+body.shop .hero-text .btn-catalog:hover { background: #D4B13A; }
+:root[data-theme="dark"] body.shop .hero-text .btn-catalog:hover { background: #D97706; }
 body.shop .btn-consult-outline {
   padding: 10px 24px; background: transparent; color: var(--green);
   border: 2px solid var(--green); border-radius: 8px; font-size: 14px; font-weight: 700;
   cursor: pointer; transition: all .2s;
+  display: inline-flex; align-items: center; gap: 8px;
 }
 body.shop .btn-consult-outline:hover { background: var(--green-light); }
-body.shop .hero-image {
-  flex: 1; position: relative; align-self: stretch;
-  overflow: hidden; background: #eef1ee;
+body.shop .hero-perks { display: flex; flex-wrap: wrap; gap: 14px 12px; margin-top: 24px; }
+body.shop .hero-perk {
+  display: flex; align-items: center; gap: 6px; color: var(--black);
+}
+body.shop .hero-perk svg { flex-shrink: 0; width: 18px; height: 18px; color: #E8B923; }
+body.shop .hero-perk span { font-size: 11.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+body.shop .hero-image { position: absolute; inset: 0; background: transparent; }
+/* Диагональный переход от текстовой панели баннера к фото справа — цвета берутся
+   из --hero-grad-1..4 (светлая тема: белый→зелёный, тёмная: графит→зелёный). */
+body.shop .hero-image::before {
+  content: "";
+  position: absolute; inset: 0; width: 100%; z-index: 2; pointer-events: none;
+  background: linear-gradient(110deg, var(--hero-grad-1) 0%, var(--hero-grad-2) 30%, var(--hero-grad-3) 48%, var(--hero-grad-4) 60%);
+  clip-path: polygon(0 0, 55% 0, 39% 100%, 0 100%);
+}
+@media (max-width: 768px) {
+  body.shop .hero-image::before {
+    clip-path: none;
+    background: linear-gradient(90deg, var(--hero-fade-strong), var(--hero-fade-mid) 70%, var(--hero-fade-soft));
+  }
 }
 body.shop .hero-slide-img {
   position: absolute; inset: 0; display: none; text-decoration: none;
@@ -230,35 +354,50 @@ body.shop .hero-slide-img.is-active { display: block; animation: heroFade .5s ea
 @keyframes heroFade { from { opacity: 0 } to { opacity: 1 } }
 body.shop .hero-image img {
   position: absolute; inset: 0;
-  width: 100%; height: 100%; object-fit: cover; object-position: center; display: block;
+  width: 100%; height: 100%; object-fit: cover; object-position: right center; display: block;
 }
 body.shop .hero-slide-cap {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
-  padding: 30px 24px 16px;
+  position: absolute; left: 55%; right: 0; bottom: 0; z-index: 3;
+  padding: 30px 110px 16px 24px;
   font-size: 15px; font-weight: 700; color: #fff;
   background: linear-gradient(transparent, rgba(0,0,0,0.6));
 }
-body.shop .carousel-btn {
-  position: absolute; top: 50%; transform: translateY(-50%);
-  background: transparent;   /* было rgba(255,255,255,0.85) */
-  box-shadow: none;  border: none; border-radius: 50%;
-  width: 44px; height: 44px; cursor: pointer; display: flex; align-items: center;
-  justify-content: center; 
-  transition: background .2s;
+@media (max-width: 768px) {
+  body.shop .hero-slide-cap { display: none; }
+  body.shop .logo-img { height: 53px; width: auto; object-fit: contain; }
 }
-body.shop .carousel-btn:hover { opacity: 0.6; }
-body.shop .carousel-btn.prev { left: 24px; }
+body.shop .carousel-btn {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 4;
+  background: transparent; box-shadow: none; border: none;
+  border-radius: 50%;
+  width: 44px; height: 44px; cursor: pointer; display: flex; align-items: center;
+  justify-content: center;
+  transition: opacity .2s;
+}
+body.shop .carousel-btn:hover { opacity: 0.8; }
+body.shop .carousel-btn.prev { left: auto; right: 78px; }
 body.shop .carousel-btn.next { right: 24px; }
 body.shop .carousel-btn img { width: 24px; height: 24px; object-fit: contain; }
+/* Стрелки — чёрный кружок с белой стрелкой (сама картинка). В тёмной теме
+   инвертируем в белый кружок — иначе чёрный почти сливается с тёмным фоном;
+   в светлой теме, наоборот, оставляем чёрным — белый кружок потерялся бы на
+   светлой диагонали баннера. */
+:root[data-theme="dark"] body.shop .carousel-btn img { filter: brightness(0) invert(1); }
+@media (max-width: 768px) {
+  body.shop .carousel-btn { top: auto; bottom: 32px; transform: none; width: 32px; height: 32px; }
+}
 body.shop .hero-dots {
   position: absolute; right: 20px; bottom: 16px; z-index: 4;
   display: flex; gap: 8px;
 }
 body.shop .hero-dot {
   width: 9px; height: 9px; border-radius: 50%; border: none; padding: 0;
-  background: rgba(0,0,0,0.22); cursor: pointer; transition: background .2s, width .2s;
+  background: rgba(0,0,0,.3); cursor: pointer; transition: background .2s, width .2s;
 }
 body.shop .hero-dot.is-active { background: var(--green); width: 22px; border-radius: 5px; }
+/* В тёмной теме тёмные точки потерялись бы на тёмном фоне баннера — светлые. */
+:root[data-theme="dark"] body.shop .hero-dot { background: rgba(255,255,255,.4); }
+:root[data-theme="dark"] body.shop .hero-dot.is-active { background: var(--accent); }
 
 /* ===== STATS BAR ===== */
 body.shop .stats-bar {
@@ -271,7 +410,19 @@ body.shop .stat-item {
   display: flex; align-items: center; gap: 14px;
   padding: 0 40px; flex: 1; justify-content: center;
 }
-body.shop .stat-item img { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+/* Иконки — сплошной жёлтый цвет вместо исходного цвета картинки: заливаем
+   var(--accent) через маску по форме иконки (альфа-канал PNG), а не саму
+   картинку — так работает одинаково в обеих темах. */
+body.shop .stat-icon {
+  width: 36px; height: 36px; flex-shrink: 0; background-color: var(--accent);
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+}
+body.shop .stat-icon--exp { -webkit-mask-image: url(/assets/icons/icon-exp.png); mask-image: url(/assets/icons/icon-exp.png); }
+body.shop .stat-icon--proj { -webkit-mask-image: url(/assets/icons/icon-proj.png); mask-image: url(/assets/icons/icon-proj.png); }
+body.shop .stat-icon--support { -webkit-mask-image: url(/assets/icons/icon-support.png); mask-image: url(/assets/icons/icon-support.png); }
+body.shop .stat-icon--key { -webkit-mask-image: url(/assets/icons/icon-key.png); mask-image: url(/assets/icons/icon-key.png); }
 body.shop .stat-item div { display: flex; flex-direction: column; }
 body.shop .stat-item strong { font-size: 20px; font-weight: 900; color: var(--green); line-height: 1.1; }
 body.shop .stat-item span { font-size: 12px; color: var(--text-muted); line-height: 1.4; margin-top: 2px; }
@@ -303,7 +454,7 @@ body.shop .link-more {
 body.shop .link-more:hover { opacity: 0.75; }
 
 /* ===== КАТЕГОРИИ ===== */
-body.shop .categories-section { background: #fff; }
+body.shop .categories-section { background: var(--page-bg); }
 body.shop .cat-grid {
   display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px;
 }
@@ -343,20 +494,41 @@ body.shop .subcat-slider-track {
   -ms-overflow-style: none; scrollbar-width: none;
 }
 body.shop .subcat-slider-track::-webkit-scrollbar { display: none; }
-/* режим сетки во всю ширину (десктоп) — для короткого списка направлений */
+/* режим сетки во всю ширину (десктоп) — для короткого списка направлений.
+   На десктопе карточка горизонтальная (текст+кнопка слева, фото справа, как в
+   макете); на мобильном слайдере (ниже 700px) остаётся компактный вид — фото
+   сверху, название снизу по центру. */
 @media (min-width: 700px) {
   body.shop .subcat-slider-track.is-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
     overflow: visible;
   }
-  body.shop .subcat-slider-track.is-grid .subcat-slide { width: auto; }
+  body.shop .subcat-slider-track.is-grid .subcat-slide {
+    width: auto; flex-direction: row; align-items: stretch; text-align: left;
+    padding: 0; gap: 0; border-radius: 20px; min-height: 140px;
+  }
+  body.shop .subcat-slider-track.is-grid .subcat-slide-body {
+    align-items: flex-start; text-align: left; justify-content: center;
+    padding: 10px 10px 10px 10px; gap: 8px;
+  }
+  body.shop .subcat-slider-track.is-grid .subcat-slide-name { font-size: 19px; }
+  body.shop .subcat-slider-track.is-grid .subcat-slide-desc {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    font-size: 13px; color: var(--text-muted); line-height: 1.4; max-width: 220px;
+  }
+  /* Стрелка всегда прижата к низу карточки — не зависит от того, сколько строк
+     занимает описание (1 или 2), так стрелки у всех карточек в ряду на одном уровне. */
+  body.shop .subcat-slider-track.is-grid .subcat-slide-arrow { display: flex; margin-top: auto; }
+  body.shop .subcat-slider-track.is-grid .subcat-slide-icon {
+    order: 0; flex: 0 0 60%; width: auto; height: auto; margin-bottom: 0; border-radius: 16px;
+  }
   body.shop .subcat-slider-body:has(.subcat-slider-track.is-grid) .subcat-slider-btn { display: none; }
 }
 body.shop .subcat-slide {
   flex: 0 0 auto; width: 240px; scroll-snap-align: start;
   background: var(--white); border: 1.5px solid var(--border); border-radius: 12px;
-  padding: 14px 14px 16px; cursor: pointer; transition: all .2s;
+  padding: 7px 7px 8px; cursor: pointer; transition: all .2s;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   text-align: center; text-decoration: none; color: inherit;
 }
@@ -366,15 +538,26 @@ body.shop .subcat-slide:hover {
 }
 body.shop .subcat-slide-icon {
   width: 100%; height: 230px; display: flex; align-items: center; justify-content: center;
-  margin-bottom: 12px; border-radius: 8px; overflow: hidden; background: var(--green-light);
+  border-radius: 8px; overflow: hidden; background: var(--green-light);
+  order: -1;
 }
-body.shop .subcat-slide-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.shop .subcat-slide-icon img { width: 100%; height: 100%; object-fit: cover; display: block;  border-radius: 8px;}
+body.shop .subcat-slide-body { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
 body.shop .subcat-slide-cat {
   font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
   color: var(--green); font-weight: 700;
 }
-body.shop .subcat-slide-name { font-size: 20px; font-weight: 700; color: var(--text); line-height: 1.3; flex: 1; }
+body.shop .subcat-slide-name { font-size: 20px; font-weight: 700; color: var(--text); line-height: 1.3; }
 body.shop .subcat-slide-cnt { font-size: 15px; font-weight: 600; color: var(--text-muted); margin-top: 4px; }
+/* Описание и кнопка-стрелка — только в десктопной сетке (см. media выше), в компактном
+   мобильном слайдере прячем, чтобы карточка осталась короткой. */
+body.shop .subcat-slide-desc { display: none; }
+body.shop .subcat-slide-arrow {
+  display: none; width: 38px; height: 38px; border-radius: 50%; flex: none;
+  align-items: center; justify-content: center; background: var(--green); color: #fff;
+  font-size: 17px; transition: background .2s;
+}
+body.shop .subcat-slide:hover .subcat-slide-arrow { background: var(--green-dark); }
 body.shop .subcat-slider-btn {
   position: absolute; top: 50%; transform: translateY(-50%); z-index: 3;
   width: 40px; height: 40px; border-radius: 50%;
@@ -390,23 +573,31 @@ body.shop .subcat-slider-btn.next { right: -18px; }
 body.shop .subcat-slider-btn[disabled] { opacity: 0; pointer-events: none; }
 
 /* ===== О КОМПАНИИ ===== */
-body.shop .about-section { 
-  /* background: #f7f9f7;*/
-   } 
-body.shop .about-inner {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center;
+body.shop .about-section {
+  position: relative; overflow: hidden; isolation: isolate;
 }
-body.shop .about-text { display: flex; flex-direction: column; gap: 16px; }
+body.shop .about-section::before {
+  content: ""; position: absolute; top: 0; left: 60px; right: 60px; height: 620px; z-index: 0;
+  border-radius: 20px;
+  background: url('/assets/icons/about-photo.jpg') right center / cover no-repeat;
+}
+body.shop .about-section::after {
+  content: ""; position: absolute; top: 0; left: 60px; right: 60px; height: 620px; z-index: 1; pointer-events: none;
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, transparent 0%, transparent 65%, var(--page-bg) 100%),
+    linear-gradient(90deg, var(--page-bg) 0%, var(--page-bg) 36%, transparent 62%);
+}
+body.shop .about-inner { position: relative; z-index: 2; width: 100%; }
+body.shop .about-text { display: flex; flex-direction: column; gap: 16px; max-width: 600px; }
 body.shop .about-text p { font-size: 15px; line-height: 1.7; color: var(--text-muted); }
-body.shop .about-img { border-radius: 14px; overflow: hidden; }
-body.shop .about-img img { width: 110%; height: 110%; object-fit: fill; display: block; }
 
 /* ===== ПАРТНЁРЫ ===== */
-body.shop .partners-section { background: #fff; padding: 48px 0; }
+body.shop .partners-section { background: var(--page-bg); padding: 48px 0; }
 body.shop .partners-img { width: 100%; max-width: 960px; display: block; margin: 20px auto 0; }
 
 /* ===== КАТАЛОГ ===== */
-body.shop .catalog-section { background: #fff; }
+body.shop .catalog-section { background: var(--page-bg); }
 body.shop .breadcrumb { margin-bottom: 28px; }
 body.shop .cat-tabs {
   display: flex; gap: 34px; flex-wrap: wrap; align-items: flex-end;
@@ -420,8 +611,10 @@ body.shop .cat-tab {
   color: var(--text); cursor: pointer;
   transition: color .15s, border-color .15s;
 }
-body.shop .cat-tab:hover { color: var(--green); border-bottom-color: var(--green); }
-body.shop .cat-tab.active { color: var(--green); font-weight: 800; border-bottom-color: var(--green); }
+/* Активная/наведённая вкладка категории — жёлтым (акцентным) в обеих темах,
+   а не зелёным, как просила Мира (по образцу "Рекомендуемые акцентные цвета"). */
+body.shop .cat-tab:hover { color: var(--accent); border-bottom-color: var(--accent); }
+body.shop .cat-tab.active { color: var(--accent); font-weight: 800; border-bottom-color: var(--accent); }
 body.shop .cat-tab--all { font-size: 16px; }
 body.shop .cat-tab--cat { font-size: 18px; }
 body.shop .catalog-toolbar {
@@ -432,7 +625,7 @@ body.shop .results-count { font-size: 14px; color: var(--text-muted); }
 body.shop .sort-select {
   border: 1.5px solid var(--border); border-radius: 8px;
   padding: 8px 14px; font-size: 14px; cursor: pointer; outline: none;
-  transition: border-color .2s;
+  transition: border-color .2s; background: var(--white); color: var(--text);
 }
 body.shop .sort-select:focus { border-color: var(--green); }
 
@@ -461,10 +654,10 @@ body.shop .product-card:hover {
 }
 body.shop .product-card.featured { border-color: var(--green); }
 body.shop .card-img-wrap {
-  height: 180px; background: #fff;
+  aspect-ratio: 1 / 1; height: auto; background: var(--white);
   display: flex; align-items: center; justify-content: center;
   position: relative; overflow: hidden; padding: 16px;
-  border-radius: 10.5px 10.5px 0 0;
+  border-radius: 24px;
 }
 body.shop .card-img-wrap img { width: 100%; height: 100%; object-fit: contain; }
 body.shop .card-emoji { font-size: 64px; }
@@ -586,6 +779,13 @@ body.shop .btn-detail {
 }
 body.shop .btn-detail:hover { opacity: 0.75; }
 body.shop .btn-detail img { width: 14px; height: 14px; object-fit: contain; }
+/* В тёмной теме цену карточки и "Подробнее" делаем белыми (не зелёными, как в
+   светлой) — так просила Мира, зелёный на тёмном фоне сливался с остальными
+   зелёными акцентами. Стрелка — обычная зелёная картинка (arrow-green.png), фильтром
+   перекрашиваем её в белую тоже, иначе рядом с белым текстом осталась бы зелёной. */
+:root[data-theme="dark"] body.shop .card-price { color: var(--text); }
+:root[data-theme="dark"] body.shop .btn-detail { color: var(--text); }
+:root[data-theme="dark"] body.shop .btn-detail img { filter: brightness(0) invert(1); }
 body.shop .card-actions-row { padding: 0 16px 14px; }
 body.shop .btn-offer {
   width: 100%; padding: 9px; background: var(--white); color: var(--green);
@@ -660,7 +860,7 @@ body.shop .pv-sticky-contact:empty { display: none !important; }
   body.shop .pv-sticky-contact .btn-call span { display: none; }
   body.shop .pv-sticky-contact .btn-wa svg,
   body.shop .pv-sticky-contact .btn-call svg { width: 26px; height: 26px; }
-  body.shop .pv-sticky-contact .btn-call { background: var(--accent); color: #fff; border: none; }
+  body.shop .pv-sticky-contact .btn-call { background: var(--accent); color: #152019; border: none; }
 }
 
 /* маленькое окно выбора номера (когда номеров два) */
@@ -749,8 +949,15 @@ body.shop .footer-inner {
   gap: 40px; padding: 52px 60px 36px;
 }
 body.shop .footer-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-body.shop .footer-logo-img { height: 36px; width: auto; object-fit: contain; filter: brightness(0) invert(1); opacity: 0.9; }
+body.shop .footer-logo-img { height: 58px; width: auto; object-fit: contain; filter: brightness(0) invert(1); opacity: 0.9; }
 body.shop .footer-logo-text { font-size: 18px; font-weight: 900; color: white; }
+body.shop .footer-logo-word { display: flex; flex-direction: column; line-height: 1.1; font-family: 'Lora', 'Georgia', serif; font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
+body.shop .footer-logo-word-sigma { color: #E8B923; }
+body.shop .footer-logo-word-market {
+  background: linear-gradient(135deg, #5CA336 0%, #A8D96C 100%);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
 body.shop .footer-desc { font-size: 13px; line-height: 1.65; margin-bottom: 10px; }
 body.shop .footer-year { font-size: 12px; color: #6b7280; }
 body.shop .footer-social-row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 14px; }
@@ -800,7 +1007,7 @@ body.shop .cart-item {
   border-radius: 10px; align-items: center;
 }
 body.shop .cart-item-img {
-  width: 54px; height: 54px; background: #fff; border: 1px solid var(--border);
+  width: 54px; height: 54px; background: var(--white); border: 1px solid var(--border);
   border-radius: 8px; display: flex; align-items: center; justify-content: center;
   font-size: 24px; flex-shrink: 0; overflow: hidden;
 }
@@ -862,7 +1069,7 @@ body.shop .order-confirm { text-align: center; padding: 10px 4px 4px; }
 body.shop .order-confirm-icon { font-size: 34px; margin-bottom: 8px; }
 body.shop .order-confirm-title { font-size: 17px; font-weight: 800; margin-bottom: 8px; }
 body.shop .order-confirm-text { font-size: 13px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5; }
-body.shop textarea { resize: vertical; min-height: 56px; }
+body.shop textarea { resize: vertical; min-height: 56px; background: var(--white); color: var(--text); }
 body.shop .btn-primary {
   width: 100%; padding: 12px; background: var(--green); color: white;
   border: none; border-radius: 8px; font-size: 14px; font-weight: 700;
@@ -952,6 +1159,9 @@ body.shop .modal {
 }
 body.shop .modal-overlay.open .modal { transform: translateY(0); }
 body.shop .modal-inner { padding: 32px; position: relative; }
+body.shop .modal-logo-dark { display: none; }
+:root[data-theme="dark"] body.shop .modal-logo-light { display: none !important; }
+:root[data-theme="dark"] body.shop .modal-logo-dark { display: block; }
 body.shop .modal-close {
   position: absolute; top: 16px; right: 16px;
   background: var(--bg); border: none; width: 34px; height: 34px;
@@ -959,10 +1169,10 @@ body.shop .modal-close {
   display: flex; align-items: center; justify-content: center; color: var(--text-muted);
   transition: background .2s;
 }
-body.shop .modal-close:hover { background: #e5e7eb; }
+body.shop .modal-close:hover { background: var(--border); }
 body.shop .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 body.shop .modal-img {
-  background: #fff; border: 1.5px solid var(--border); border-radius: 12px;
+  background: var(--white); border: 1.5px solid var(--border); border-radius: 12px;
   padding: 20px; display: flex; align-items: center; justify-content: center;
   min-height: 240px;
 }
@@ -1046,6 +1256,7 @@ body.shop .drawer-link {
 }
 body.shop .drawer-link:first-child { border-top: 1px solid var(--border); }
 body.shop .drawer-link.active { color: var(--green); font-weight: 700; }
+:root[data-theme="dark"] body.shop .drawer-link.active { color: var(--accent); }
 body.shop .drawer-consult {
   width: 100%; margin: 20px 0; padding: 14px; background: var(--green);
   color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 700;
@@ -1081,7 +1292,7 @@ body.shop .drawer-foot .drawer-copy { margin-top: 8px; font-size: 11px; }
    ВНУТРЕННИЕ СТРАНИЦЫ (about / delivery / contacts / reviews)
    =========================================================== */
 body.shop main { display: block; }
-body.shop .section-alt { background: #f7f9f7; }
+body.shop .section-alt { background: var(--bg); }
 body.shop h1.section-title { margin-bottom: 24px; }
 body.shop .section-heading-row h1.section-title { margin-bottom: 0; }
 
@@ -1118,6 +1329,7 @@ body.shop .info-card-icon {
   display: flex; align-items: center; justify-content: center;
 }
 body.shop .info-card-icon img { width: 30px; height: 30px; object-fit: contain; }
+:root[data-theme="dark"] body.shop .info-card-icon img { filter: brightness(0) invert(1); }
 body.shop .info-card h3 { font-size: 18px; font-weight: 800; color: var(--text); }
 body.shop .info-card ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
 body.shop .info-card li {
@@ -1195,6 +1407,7 @@ body.shop .review-form input,
 body.shop .review-form textarea {
   padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 8px;
   font-size: 14px; outline: none; font-family: inherit; transition: border-color .2s;
+  background: var(--white); color: var(--text);
 }
 body.shop .review-form input:focus,
 body.shop .review-form textarea:focus { border-color: var(--green); }
@@ -1254,7 +1467,7 @@ body.shop .pv-thumbs {
 }
 body.shop .pv-img {
   position: relative; flex: 1; min-width: 0; overflow: hidden;
-  background: #fff; border: 1.5px solid var(--border); border-radius: 14px;
+  background: var(--white); border: 1.5px solid var(--border); border-radius: 14px;
   min-height: 440px; display: flex; align-items: center; justify-content: center; padding: 16px;
 }
 body.shop .pv-img img { width: 100%; max-height: 520px; object-fit: contain; }
@@ -1263,7 +1476,7 @@ body.shop .pv-img .badge-hit { font-size: 12px; padding: 5px 14px; }
 body.shop .pv-nav {
   position: absolute; top: 50%; transform: translateY(-50%);
   width: 40px; height: 40px; border-radius: 50%; border: none;
-  background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  background: var(--white); box-shadow: 0 2px 10px rgba(0,0,0,0.15);
   font-size: 22px; line-height: 1; color: var(--green); cursor: pointer;
   display: flex; align-items: center; justify-content: center;
 }
@@ -1272,7 +1485,7 @@ body.shop .pv-nav.prev { left: 12px; }
 body.shop .pv-nav.next { right: 12px; }
 body.shop .pv-thumb {
   width: 72px; height: 72px; flex: none; border: 2px solid var(--border); border-radius: 10px;
-  background: #fff; padding: 6px; cursor: pointer; transition: border-color .15s;
+  background: var(--white); padding: 6px; cursor: pointer; transition: border-color .15s;
 }
 body.shop .pv-thumb.active { border-color: var(--green); }
 body.shop .pv-thumb img { width: 100%; height: 100%; object-fit: contain; }
@@ -1285,6 +1498,22 @@ body.shop .pv-subtitle { font-size: 15px; color: var(--text-muted); font-weight:
 body.shop .pv-desc-wrap { margin: 16px 0; }
 body.shop .pv-desc { font-size: 15px; line-height: 1.7; color: #374151; white-space: pre-line; margin: 0; }
 body.shop .pv-desc-short { font-size: 15px; line-height: 1.6; color: #374151; margin: 12px 0 16px; }
+/* #374151 (тёмно-серый) — норм на белом фоне светлой темы, но в тёмной теме это
+   тёмный текст на тёмном фоне, почти не видно (жалоба "тексты слишком тёмные").
+   Весь обычный текст описаний/карточек-информации/отзывов и т.п. в тёмной теме —
+   основной светлый цвет темы. */
+:root[data-theme="dark"] body.shop .modal-desc,
+:root[data-theme="dark"] body.shop .prose p,
+:root[data-theme="dark"] body.shop .supplier-list li,
+:root[data-theme="dark"] body.shop .info-card li,
+:root[data-theme="dark"] body.shop .req-box,
+:root[data-theme="dark"] body.shop .pv-desc,
+:root[data-theme="dark"] body.shop .pv-desc-short,
+:root[data-theme="dark"] body.shop .pv-fulldesc p,
+:root[data-theme="dark"] body.shop .review-card p,
+:root[data-theme="dark"] body.shop .acct-order-items {
+  color: var(--text);
+}
 /* Ссылки, вставленные через редактор в админке (описание товара/категории/статьи) —
    у ссылок внутри текста должен быть виден цвет и подчёркивание, иначе их не отличить
    от обычного текста (общий сброс "a { text-decoration: none; color: inherit }" выше). */
@@ -1332,7 +1561,7 @@ body.shop .pv-youtube .yt-badge { background: #ff0000; color: #fff; border-radiu
 body.shop .pv-cta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 body.shop .pv-cta {
   display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-radius: 14px;
-  border: 1.5px solid var(--border); background: #fff; cursor: pointer; text-align: left;
+  border: 1.5px solid var(--border); background: var(--white); cursor: pointer; text-align: left;
   font-family: inherit; text-decoration: none; color: var(--text); width: 100%;
 }
 body.shop .pv-cta-icon {
@@ -1363,7 +1592,7 @@ body.shop .pv-cta-kp .pv-cta-text small { color: rgba(26,26,26,.7); }
 
 /* WhatsApp — светло-зелёный контур (card:true из contactActions, см. site.js) */
 body.shop .pv-cta.btn-wa { background: var(--green-light); border-color: var(--green); }
-body.shop .pv-cta.btn-wa .pv-cta-icon { background: #fff; color: var(--green); }
+body.shop .pv-cta.btn-wa .pv-cta-icon { background: var(--white); color: var(--green); }
 
 /* Позвонить — белый фон, зелёная иконка, подпись — сам номер телефона */
 body.shop .pv-cta.btn-call .pv-cta-icon { background: var(--green-light); color: var(--green); }
@@ -1463,14 +1692,9 @@ body.shop .pv-back {
    =========================================================== */
 
 /* --- Иконка избранного в шапке --- */
-body.shop .hdr-fav {
-  border: 1.5px solid var(--border); border-radius: 8px;
-  height: 38px; padding: 0 12px; font-size: 15px; color: #e11d48;
-  display: flex; align-items: center; gap: 6px; transition: border-color .2s;
-}
-body.shop .hdr-fav:hover { border-color: #e11d48; }
+body.shop .hdr-fav { border: none; }
 body.shop .hdr-fav .fav-count {
-  background: #e11d48; color: #fff; border-radius: 50%;
+  background: var(--green); color: #fff; border-radius: 50%;
   min-width: 18px; height: 18px; padding: 0 3px; font-size: 10px; font-weight: 800;
   display: inline-flex; align-items: center; justify-content: center;
 }
@@ -1540,7 +1764,7 @@ body.shop .filter-check .fc-cnt { color: var(--text-muted); font-size: 11px; fon
 body.shop .filter-subcat { max-height: 260px; overflow-y: auto; }
 body.shop .filter-subcat .filter-check { align-items: flex-start; }
 body.shop .filter-range { display: flex; gap: 8px; }
-body.shop .filter-range input { width: 100%; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 13px; outline: none; }
+body.shop .filter-range input { width: 100%; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 13px; outline: none; background: var(--white); color: var(--text); }
 body.shop .filter-range input:focus { border-color: var(--green); }
 body.shop .filter-empty { font-size: 13px; color: var(--text-muted); }
 body.shop .btn-filters-mobile { display: none; }
@@ -1578,7 +1802,7 @@ body.shop .card-compare {
 /* --- Панель сравнения (внизу) --- */
 body.shop .compare-bar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 250;
-  background: #fff; border-top: 1.5px solid var(--border);
+  background: var(--white); border-top: 1.5px solid var(--border);
   box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
   transform: translateY(110%); transition: transform .3s;
 }
@@ -1587,7 +1811,7 @@ body.shop .compare-bar-inner { display: flex; align-items: center; justify-conte
 body.shop .compare-thumbs { display: flex; gap: 10px; overflow-x: auto; }
 body.shop .cmp-thumb {
   position: relative; width: 48px; height: 48px; flex-shrink: 0;
-  border: 1px solid var(--border); border-radius: 8px; background: #fff;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--white);
   display: flex; align-items: center; justify-content: center; font-size: 20px;
 }
 body.shop .cmp-thumb img { width: 38px; height: 38px; object-fit: contain; }
@@ -1604,7 +1828,7 @@ body.shop .compare-table th, body.shop .compare-table td {
   border: 1px solid var(--border); padding: 10px 12px; text-align: left; vertical-align: top; min-width: 140px;
 }
 body.shop .compare-table th:first-child { background: var(--bg); font-weight: 700; color: var(--text-muted); position: sticky; left: 0; }
-body.shop .compare-table tr:nth-child(even) td { background: #fafafa; }
+body.shop .compare-table tr:nth-child(even) td { background: var(--bg); }
 
 /* --- Мини-карточки (блоки в модалке, недавние, квиз) --- */
 body.shop .modal-block { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
@@ -1613,13 +1837,13 @@ body.shop .mini-row { display: grid; grid-template-columns: repeat(auto-fill, mi
 body.shop .recent-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin-top: 18px; }
 body.shop .mini-card {
   display: block; border: 1.5px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer;
-  transition: border-color .15s, transform .15s; background: #fff;
+  transition: border-color .15s, transform .15s; background: var(--white);
   text-decoration: none; color: inherit;
 }
 body.shop .mini-card:hover { border-color: var(--green); transform: translateY(-2px); }
 body.shop .mini-img {
   position: relative;
-  height: 96px; background: #fff; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px;
+  height: 96px; background: var(--white); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px;
   display: flex; align-items: center; justify-content: center; font-size: 28px; overflow: hidden;
 }
 body.shop .mini-img .card-badges { top: 5px; left: 5px; gap: 3px; }
@@ -1633,7 +1857,7 @@ body.shop .mini-name {
 body.shop .mini-price { font-size: 12px; font-weight: 700; color: var(--green); }
 body.shop .mini-buy-btn {
   display: block; width: 100%; margin-top: 10px; padding: 8px; border-radius: 7px;
-  border: 1.5px solid var(--green); background: #fff; color: var(--green);
+  border: 1.5px solid var(--green); background: var(--white); color: var(--green);
   font-size: 12px; font-weight: 700; cursor: pointer; transition: background .15s, color .15s;
 }
 body.shop .mini-buy-btn:hover { background: var(--green); color: #fff; }
@@ -1643,7 +1867,7 @@ body.shop .mini-buy-btn:hover { background: var(--green); color: #fff; }
 body.shop .quiz-result-card { display: flex; flex-direction: column; height: 100%; }
 body.shop .quiz-result-card .mini-card { flex: 1; display: flex; flex-direction: column; }
 body.shop .quiz-result-card .card-compare { margin-top: 8px; }
-body.shop .recent-section { background: #f7f9f7; padding: 48px 0; }
+body.shop .recent-section { background: var(--bg); padding: 48px 0; }
 
 /* ===== Страница не найдена (404) ===== */
 body.shop .notfound-section { padding: 90px 0 100px; }
@@ -1701,7 +1925,7 @@ body.shop .catalog-about-text th { background: var(--bg); font-weight: 700; colo
    через класс spec-card) — раньше для неё приходилось вставлять <style> прямо в текст
    каждой статьи; вынесено сюда один раз, чтобы в новых статьях достаточно было класса. */
 body.shop .catalog-about-text .spec-card { display: flex; gap: 18px; align-items: flex-start; margin: 0 0 16px; flex-wrap: wrap; }
-body.shop .catalog-about-text .spec-card img { width: 160px; height: 160px; object-fit: contain; flex: 0 0 160px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; margin: 0; }
+body.shop .catalog-about-text .spec-card img { width: 160px; height: 160px; object-fit: contain; flex: 0 0 160px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); margin: 0; }
 body.shop .catalog-about-text .spec-card .sc-body { flex: 1 1 220px; min-width: 200px; }
 body.shop .catalog-about-text .spec-card .sc-title { display: inline-block; font-weight: 700; font-size: 16px; color: var(--black); text-decoration: underline; margin: 0 0 6px; }
 body.shop .catalog-about-text .spec-card .sc-desc { margin: 0 0 6px; }
@@ -1785,16 +2009,19 @@ body.shop .article-body.catalog-about-text { color: var(--text); }
 body.shop .article-view-section .pv-back { display: inline-block; margin-top: 28px; }
 
 body.shop .btn-modal-fav {
-  margin-top: 10px; width: 100%; padding: 10px; background: #fff; color: #e11d48;
+  margin-top: 10px; width: 100%; padding: 10px; background: var(--white); color: #e11d48;
   border: 1.5px solid #f3c6d0; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer;
 }
 body.shop .btn-modal-fav.on { background: #e11d48; color: #fff; border-color: #e11d48; }
 
 /* --- Квиз --- */
 body.shop .quiz-cta {
-  margin: 32px 0; background: var(--green-light); border-radius: 14px;
+  margin: 32px 0; background: #D9EEDA; border-radius: 14px;
   padding: 24px 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px;
 }
+/* В тёмной теме var(--green-light) уже достаточно зелёный на тёмном фоне —
+   усиленный оттенок нужен только светлой теме, где блок терялся на белом фоне. */
+:root[data-theme="dark"] body.shop .quiz-cta { background: var(--green-light); }
 body.shop .quiz-cta-wrap .quiz-cta { margin: 20px 0 0; }
 body.shop .quiz-cta-text h3 { font-size: 19px; font-weight: 800; margin-bottom: 5px; }
 body.shop .quiz-cta-text p { font-size: 14px; color: var(--text-muted); }
@@ -1819,7 +2046,7 @@ body.shop .quiz-step-label { font-size: 12px; color: var(--text-muted); margin-b
 body.shop .quiz-options { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
 body.shop .quiz-opt {
   text-align: left; padding: 14px 18px; border: 1.5px solid var(--border); border-radius: 10px;
-  background: #fff; font-size: 15px; font-weight: 600; cursor: pointer; transition: all .15s;
+  background: var(--white); font-size: 15px; font-weight: 600; cursor: pointer; transition: all .15s;
 }
 body.shop .quiz-opt:hover { border-color: var(--green); background: var(--green-light); }
 body.shop .quiz-back { background: none; border: none; color: var(--text-muted); font-size: 13px; cursor: pointer; padding: 6px 0; }
@@ -1831,24 +2058,32 @@ body.shop .quiz-result-actions { display: flex; gap: 12px; flex-wrap: wrap; marg
   body.shop .footer-inner { grid-template-columns: 1fr 1fr 1fr; }
   body.shop .footer-brand { grid-column: span 3; }
 }
-@media (max-width: 1200px) {
+/* Всё в одну строку шапки (меню + иконки + кнопки) занимает много места. Сначала,
+   если места впритык, убираем надпись "SIGMA MARKET" рядом с иконкой — это
+   освобождает место и даёт меню продержаться видимым ещё какое-то время; и только
+   на по-настоящему узких (ноутбучных/планшетных) экранах меню уходит в бургер. */
+@media (max-width: 1460px) {
+  body.shop .logo-word { display: none; }
+}
+@media (max-width: 1360px) {
   body.shop .header-inner { gap: 12px; justify-content: space-between; padding: 0 24px; }
-  body.shop .main-nav { display: none; }
+  body.shop .main-nav { display: none; }   /* ссылки — в бургер-меню */
   body.shop .hdr-burger { display: flex; }
   body.shop .hdr-consult { display: none; }   /* есть в бургер-меню */
   body.shop .header-right { gap: 8px; margin-left: auto; }
 }
 @media (max-width: 640px) {
-  body.shop .header-inner { padding: 0 16px; }
+  body.shop .header-inner { padding: 0 8px; }
 }
 @media (max-width: 960px) {
   body.shop .hero-text { padding: 24px 24px; }
+  body.shop .hero-perks { display: none; }
 }
 @media (max-width: 960px) {
   body.shop .catalog-layout { grid-template-columns: 1fr; }
   body.shop .catalog-filters {
     position: fixed; top: 0; left: 0; bottom: 0; width: 300px; max-width: 85vw;
-    z-index: 320; border-radius: 0; overflow-y: auto; background: #fff;
+    z-index: 320; border-radius: 0; overflow-y: auto; background: var(--white);
     transform: translateX(-105%); transition: transform .3s;
   }
   body.shop .catalog-filters.open { transform: translateX(0); box-shadow: 4px 0 24px rgba(0,0,0,0.2); }
@@ -1875,8 +2110,14 @@ body.shop .quiz-result-actions { display: flex; gap: 12px; flex-wrap: wrap; marg
   }
 }
 @media (max-width: 900px) {
-  body.shop .about-inner,
   body.shop .consult-inner { grid-template-columns: 1fr; gap: 32px; }
+  body.shop .about-section::before,
+  body.shop .about-section::after { inset: auto; top: 0; left: 16px; right: 16px; height: 360px; border-radius: 16px; }
+  body.shop .about-section::after { background: linear-gradient(180deg, transparent 0%, transparent 38%, var(--page-bg) 82%, var(--page-bg) 100%); }
+  body.shop .container.about-inner { padding-top: 170px; }
+  body.shop .about-text { max-width: 100%; }
+  body.shop .about-text .section-label,
+  body.shop .about-text .section-title { position: relative; z-index: 2; }
   body.shop .modal-grid { grid-template-columns: 1fr; }
   body.shop .info-cards { grid-template-columns: 1fr; }
   body.shop .about-why { grid-template-columns: 1fr; gap: 28px; }
@@ -1902,7 +2143,7 @@ body.shop .quiz-result-actions { display: flex; gap: 12px; flex-wrap: wrap; marg
 @media (max-width: 768px) {
   body.shop .section { padding: 44px 0; }
   body.shop .container { padding: 0 16px; }
-  body.shop .header-inner { padding: 0 16px; height: 60px; gap: 10px; }
+  body.shop .header-inner { padding: 0 8px; height: 60px; gap: 10px; }
   /* На узком экране вертикальные разделители между пунктами при переносе строк выглядят
      вразнобой — переключаем на сетку 2×N с верхней границей вместо левой. */
   body.shop .pv-quickspecs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 0; border-bottom: none; background-color: var(--green-light); }
@@ -1918,19 +2159,17 @@ body.shop .qs-label { font-size: 10.5px; color: var(--text-muted); margin-top: 2
   body.shop .hdr-consult { padding: 9px 12px; font-size: 13px; }
   body.shop .hdr-cart { padding: 7px 10px; }
 
-  /* hero — картинка рядом с текстом, во всю высоту */
-  body.shop .hero-section { height: 250px; }
-  body.shop .hero-text { flex: 1.35; padding: 16px 10px 16px 16px; }
+  /* hero на мобильном — фото на весь баннер фоном, текст поверх него (а не рядом
+     в колонку, как на десктопе): так фото видно полностью, не обрезая оборудование. */
+  body.shop .hero-section { height: 280px; }
+  body.shop .hero-image { position: absolute; inset: 0; flex: none; }
+  body.shop .hero-text { position: relative; z-index: 3; flex: none; width: 100%; padding: 16px 10px 16px 16px; }
   body.shop .hero-text .hero-title { font-size: 20px; margin-bottom: 8px; }
   body.shop .hero-text .hero-sub { font-size: 12px; margin-bottom: 14px; line-height: 1.4; }
   body.shop .hero-buttons .btn-consult-outline { display: none; }
+  body.shop .hero-perks { display: none; }
   body.shop .btn-catalog { padding: 11px 14px; font-size: 12.5px; }
-  body.shop .hero-image { flex: 1; align-self: stretch; aspect-ratio: auto; }
-  body.shop .carousel-btn { width: 30px; height: 30px; }
-  body.shop .carousel-btn.prev { left: 4px; }
-  body.shop .carousel-btn.next { right: 4px; }
   body.shop .hero-dots { right: 10px; bottom: 10px; }
-  body.shop .hero-slide-cap { font-size: 12px; padding: 22px 12px 10px; }
 
   body.shop .info-table > div { grid-template-columns: 1fr; gap: 4px; padding: 13px 16px; }
   body.shop .review-form .rf-row { grid-template-columns: 1fr; }
@@ -1941,7 +2180,7 @@ body.shop .qs-label { font-size: 10.5px; color: var(--text-muted); margin-top: 2
   /* stats — one compact scrollable row */
   body.shop .stats-bar { justify-content: flex-start; padding: 20px 0; margin: 4px 16px 0; overflow-x: auto; }
   body.shop .stat-item { flex: 0 0 auto; padding: 0 16px; gap: 10px; }
-  body.shop .stat-item img { width: 30px; height: 30px; }
+  body.shop .stat-icon { width: 30px; height: 30px; }
   body.shop .stat-item strong { font-size: 16px; }
   body.shop .stat-item span { font-size: 10px; }
   body.shop .stat-sep { height: 34px; }
@@ -1960,8 +2199,8 @@ body.shop .qs-label { font-size: 10.5px; color: var(--text-muted); margin-top: 2
   body.shop .cat-card-icon { width: 52px; height: 52px; }
   body.shop .cat-card-name { font-size: 14px; }
   body.shop .cat-card-arrow { justify-content: center; }
-  body.shop .subcat-slide { width: 200px; }
-  body.shop .subcat-slide-icon { height: 160px; }
+  body.shop .subcat-slide { width: 200px; height: 150px;}
+  body.shop .subcat-slide-icon { height: 130px; }
   body.shop .subcat-slide-name { font-size: 16px; }
   body.shop .subcat-slide-cnt { font-size: 14px; }
   body.shop .subcat-slider-head h3 { font-size: 14px; }
@@ -1985,7 +2224,7 @@ body.shop .qs-label { font-size: 10.5px; color: var(--text-muted); margin-top: 2
      контента карточки (длинное название/бейдж), и на телефоне сетка из 2 карточек
      раздвигала всю страницу вширь вместо того, чтобы карточки ужались в свои 50%. */
   body.shop .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  body.shop .card-img-wrap { height: 128px; padding: 10px; }
+  body.shop .card-img-wrap { padding: 10px; }
   body.shop .card-body { padding: 10px 12px; }
   body.shop .card-name { font-size: 12.5px; }
   body.shop .card-brand { font-size: 10px; }
@@ -2422,7 +2661,7 @@ body.shop .acct-fav-card-body .acct-review-prompt-link:hover { background: var(-
 /* Чат с нами (личный кабинет) — сообщения лентой, свои справа/зелёные, от админа слева/серые. */
 body.shop .acct-chat-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
 body.shop .acct-chat-head h2 { margin-bottom: 0; }
-body.shop .chat-notif-btn { font-size: 12px; padding: 6px 10px; border: 1.5px solid var(--border); border-radius: 20px; background: #fff; cursor: pointer; white-space: nowrap; color: var(--text); }
+body.shop .chat-notif-btn { font-size: 12px; padding: 6px 10px; border: 1.5px solid var(--border); border-radius: 20px; background: var(--white); cursor: pointer; white-space: nowrap; color: var(--text); }
 body.shop .chat-notif-btn.on { border-color: var(--green); color: var(--green); background: var(--green-light); }
 body.shop .acct-chat-messages { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; padding: 4px 4px 10px; margin-bottom: 12px; }
 body.shop .acct-chat-msg { display: flex; flex-direction: column; max-width: 78%; }
@@ -2434,9 +2673,9 @@ body.shop .acct-chat-msg.mine .acct-chat-bubble { background: var(--green); colo
 body.shop .acct-chat-msg.theirs .acct-chat-bubble { background: var(--bg); color: var(--text); border-bottom-left-radius: 4px; }
 body.shop .acct-chat-time { color: var(--text-muted); font-size: 11px; margin-top: 3px; }
 body.shop .acct-chat-form { display: flex; gap: 10px; }
-body.shop .acct-chat-form input { flex: 1; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; }
+body.shop .acct-chat-form input { flex: 1; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; background: var(--white); color: var(--text); }
 body.shop .acct-chat-form .btn-primary { width: auto; flex: none; padding: 10px 18px; margin-top: 0; white-space: nowrap; }
-body.shop .chat-attach-btn { border: 1.5px solid var(--border); background: #fff; border-radius: 10px; width: 42px; flex: none; font-size: 16px; cursor: pointer; }
+body.shop .chat-attach-btn { border: 1.5px solid var(--border); background: var(--white); border-radius: 10px; width: 42px; flex: none; font-size: 16px; cursor: pointer; }
 body.shop .acct-chat-bubble-img { display: block; max-width: 220px; max-height: 220px; border-radius: 8px; cursor: pointer; }
 body.shop .acct-chat-bubble-file { display: inline-block; text-decoration: underline; }
 body.shop .acct-chat-msg.mine .acct-chat-bubble-file { color: #fff; }
@@ -2445,3 +2684,38 @@ body.shop .acct-chat-attach-preview img { width: 36px; height: 36px; object-fit:
 body.shop .acct-chat-attach-preview-icon { font-size: 22px; width: 36px; text-align: center; }
 body.shop .acct-chat-attach-preview span { font-size: 12px; color: var(--text-muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.shop .acct-chat-attach-preview button { border: none; background: none; cursor: pointer; font-size: 14px; color: var(--text-muted); }
+
+/* ===== SIGMA MARKET — dark theme overrides (sigma-dark.css) ===== */
+:root[data-theme="dark"] {
+  --page-bg: #121212;
+  --bg: #242426;
+  --white: #1C1C1E;
+  --green: #196B36;
+  --green-dark: #22C55E;
+  --accent: #F59E0B;
+  --border: #333335;
+  --text: #F1F5F9;
+  --text-muted: #94A3B8;
+  --hero-grad-1: #121212;
+  --hero-grad-2: #1A2A1F;
+  --hero-grad-3: #1F4A2E;
+  --hero-grad-4: #196B36;
+  --hero-fade-strong: rgba(18,18,18,.96);
+  --hero-fade-mid: rgba(18,18,18,.6);
+  --hero-fade-soft: rgba(18,18,18,.2);
+}
+:root[data-theme="dark"] body.shop .site-header { background: var(--page-bg); border-bottom: 1px solid var(--border); }
+:root[data-theme="dark"] body.shop .nav-link--catalog:hover { background: #124F28; color: #fff; }
+:root[data-theme="dark"] body.shop .section-title { font-weight: 800; font-size: clamp(22px,2.5vw,32px); text-shadow: none; }
+:root[data-theme="dark"] body.shop .section-label { color: #7CA98D; }
+:root[data-theme="dark"] body.shop :is(.product-card,.subcat-slide) { --white: #fff; --black: #152019; --text: #152019; --text-muted: #59665F; --border: #E1E6E2; --green-light: #EDF2ED; --green-dark: #196B36; background: #fff; color: #152019; border-radius: 14px; }
+:root[data-theme="dark"] body.shop .card-img-wrap { margin: 0; background: #fff; border-radius: 14px; }
+:root[data-theme="dark"] body.shop .card-name { font-size: 16px; line-height: 1.35; }
+:root[data-theme="dark"] body.shop .card-price { font-size: 20px; }
+:root[data-theme="dark"] body.shop .card-price.card-price-sale { color: #C0282E; }
+:root[data-theme="dark"] body.shop .btn-detail img { filter: none; }
+:root[data-theme="dark"] body.shop .subcat-slide-icon { background: #fff; }
+:root[data-theme="dark"] body.shop .consult-text p,
+:root[data-theme="dark"] body.shop .cf-field input { color: var(--text); }
+:root[data-theme="dark"] body.shop .stat-sep { background: var(--border); }
+:root[data-theme="dark"] body.shop :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

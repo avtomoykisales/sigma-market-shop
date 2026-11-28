@@ -236,7 +236,7 @@
           <input class="search-input" id="custSearch" placeholder="Поиск по имени, телефону (в т.ч. доп. номерам), email, ID клиента…" oninput="searchCustomers()">
         </div>
         <div class="table-wrap"><table>
-          <thead><tr><th>ID клиента</th><th>Имя</th><th>Телефон</th><th>Доп. номера</th><th>Email</th><th>Бонусы</th><th>Заказов</th><th>Регистрация</th><th>Комментарий</th><th>Действия</th></tr></thead>
+          <thead><tr><th>ID клиента</th><th>Имя</th><th>Телефон</th><th>Город</th><th>Компания</th><th>Доп. номера</th><th>Email</th><th>Бонусы</th><th>Заказов</th><th>Регистрация</th><th>Комментарий</th><th>Действия</th></tr></thead>
           <tbody id="customersTbody"></tbody>
         </table></div>
         <div class="pagination">
@@ -553,9 +553,13 @@
         <label class="eng-check"><input type="checkbox" id="opt-favorites"> Избранное (♥)</label>
 
         <h3 style="margin:26px 0 6px">Контактные номера</h3>
-        <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Кнопки «WhatsApp» и «Позвонить» на карточках товаров. Формат любой — <code>+7 (707) 420-20-03</code> или <code>87074202003</code>.</p>
-        <div class="fg"><label>Номер 1 (основной)</label><input id="contact-phone1" placeholder="+7 (707) 420-20-03"></div>
-        <div class="fg" style="margin-top:10px"><label>Номер 2</label><input id="contact-phone2" placeholder="+7 (700) 000-00-00 — необязательно"></div>
+        <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Кнопки «WhatsApp» и «Позвонить» на карточках товаров. Формат номера любой — <code>+7 (707) 420-20-03</code> или <code>87074202003</code>. Имя — необязательно, показывается рядом с номером в окне выбора (когда номеров два).</p>
+        <div class="form-grid form-grid-2">
+          <div class="fg"><label>Номер 1 (основной)</label><input id="contact-phone1" placeholder="+7 (707) 420-20-03"></div>
+          <div class="fg"><label>Имя 1</label><input id="contact-name1" placeholder=""></div>
+          <div class="fg"><label>Номер 2</label><input id="contact-phone2" placeholder="+7 (700) 000-00-00 — необязательно"></div>
+          <div class="fg"><label>Имя 2</label><input id="contact-name2" placeholder=""></div>
+        </div>
 
         <!-- <h3 style="margin:26px 0 6px">CRM — Bitrix24</h3>
         <p style="color:var(--muted);font-size:13px;margin-bottom:12px">
@@ -569,6 +573,9 @@
           <button class="action-btn" onclick="testCrm()">🔌 Проверить связь</button>
           <span id="crm-test-result" style="font-size:13px;align-self:center"></span>
         </div> -->
+
+        <h3 style="margin:26px 0 6px">Оплата картой онлайн</h3>
+        <label class="eng-check"><input type="checkbox" id="pay-online-enabled"> Показывать «Онлайн оплата картой (Visa/Mastercard)» при оформлении заказа</label>
 
         <h3 style="margin:26px 0 6px">Бонусы клиентов</h3>
         <label class="eng-check"><input type="checkbox" id="bon-visible"> Показывать на сайте (кнопка «Войти» в шапке, регистрация)</label>
@@ -890,8 +897,12 @@
 
 <!-- КАРТОЧКА ЗАКАЗА: редактирование + история клиента + примечания -->
 <div class="overlay" id="orderNotesOverlay">
-  <div class="form-modal" style="width:min(1200px,95vw)">
-    <h3>Заказ №<span id="notesOrderId"></span></h3>
+  <div class="form-modal" style="width:min(1200px,95vw);display:flex;flex-direction:column;overflow:hidden;padding:0;max-height:calc(100vh - 48px)">
+    <div style="flex-shrink:0;padding:24px 40px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+      <h3 style="margin-bottom:0">Заказ №<span id="notesOrderId"></span></h3>
+      <button type="button" onclick="document.getElementById('orderNotesOverlay').classList.remove('open')" title="Закрыть" style="width:32px;height:32px;border:none;border-radius:50%;background:var(--bg);color:var(--text);font-size:16px;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0">✕</button>
+    </div>
+    <div style="overflow-y:auto;padding:20px 40px 32px;flex:1 1 auto">
     <div id="odLinkedCustomer" style="display:none;align-items:center;gap:10px;margin-bottom:16px;padding:9px 12px;border-radius:8px;background:var(--green-light, #e8f5ee);color:var(--green-dark, var(--green));font-size:13px"></div>
     <div class="fg full" style="position:relative;margin-bottom:16px">
       <label>Найти клиента <span style="font-weight:400;text-transform:none;color:var(--muted)">— подставить данные другого клиента (ID клиента, имя, любой из телефонов)</span></label>
@@ -904,7 +915,11 @@
       <div class="fg"><label>Email</label><input id="odEmail"></div>
       <div class="fg"><label>Город</label><input id="odCity"></div>
       <div class="fg full"><label>Компания</label><input id="odCompany"></div>
-      <div class="fg"><label>Способ оплаты</label><input id="odPaymentMethod" readonly style="background:var(--bg)"></div>
+      <div class="fg">
+        <label>Способ оплаты</label>
+        <input id="odPaymentMethod" readonly style="background:var(--bg)">
+        <div id="odPaymentStatus" style="display:none;margin-top:6px;font-size:13px;font-weight:600"></div>
+      </div>
       <div class="fg"><label>Способ доставки</label><input id="odDeliveryMethod" readonly style="background:var(--bg)"></div>
       <div class="fg full"><label>Комментарий</label><textarea id="odMessage" style="min-height:60px"></textarea></div>
     </div>
@@ -922,6 +937,7 @@
 
     <div class="form-actions" style="justify-content:flex-start;margin-top:6px">
       <button class="btn-save" onclick="saveOrderDetail()">💾 Сохранить</button>
+      <button class="btn-cancel" id="odRefundBtn" style="display:none" onclick="confirmBccRefund(notesOrderId)">↩️ Возврат</button>
       <button class="btn-cancel" id="odDeleteBtn" style="color:#d33;border-color:#d33" onclick="confirmDeleteOrder(notesOrderId)">🗑️ Удалить заявку</button>
     </div>
 
@@ -939,6 +955,12 @@
 
     <h3 style="margin-top:22px">История изменений заявки</h3>
     <div id="odLogList" style="max-height:220px;overflow:auto;margin:10px 0"></div>
+
+    <div id="odBccLogBlock" style="display:none">
+      <h3 style="margin-top:22px">Обмен с банком (оплата картой)</h3>
+      <div id="odBccLogList" style="max-height:300px;overflow:auto;margin:10px 0"></div>
+    </div>
+    </div>
   </div>
 </div>
 
@@ -1038,6 +1060,20 @@
     <div class="form-actions">
       <button class="btn-cancel" onclick="closeDeleteOrder()">Отмена</button>
       <button class="btn-save" id="delOrderBtn" disabled style="background:#d33;border-color:#d33" onclick="doDeleteOrder()">🗑️ Удалить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ВОЗВРАТ ОПЛАТЫ КАРТОЙ (только superadmin) -->
+<div class="overlay" id="bccRefundOverlay">
+  <div class="form-modal" style="width:min(440px,95vw)">
+    <h3>Вернуть оплату?</h3>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:10px">Заявка №<b id="refOrderId"></b>, оплачено — <b id="refOrderAmount"></b>. Деньги спишутся с вашего счёта в банке и вернутся клиенту — отменить это действие нельзя.</p>
+    <div class="fg"><label>Сумма возврата (₸) <span style="font-weight:400;text-transform:none;color:var(--muted)">— можно меньше полной (частичный возврат)</span></label><input id="refAmountInput" type="number" min="1" oninput="updateBccRefundBtn()"></div>
+    <div class="fg" style="margin-top:10px"><label>Чтобы подтвердить, напишите слово «вернуть»</label><input id="refConfirmText" oninput="updateBccRefundBtn()" autocomplete="off"></div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeBccRefund()">Отмена</button>
+      <button class="btn-save" id="refConfirmBtn" disabled style="background:#d33;border-color:#d33" onclick="doBccRefund()">↩️ Вернуть</button>
     </div>
   </div>
 </div>
@@ -2204,6 +2240,7 @@ async function loadEngage() {
   set('blk-accessories', b.accessories); set('blk-bundle', b.bundle); set('blk-similar', b.similar); set('blk-recent', b.recent);
   set('flt-enabled', f.enabled); set('flt-brand', f.brand); set('flt-price', f.price); set('flt-perf', f.perf);
   set('opt-compare', engSettings.compare); set('opt-favorites', engSettings.favorites);
+  document.getElementById('pay-online-enabled').checked = !(engSettings.online_payment && engSettings.online_payment.enabled === false);
   document.getElementById('quiz-enabled').checked = q.enabled !== false;
   document.getElementById('quiz-title').value = q.title || '';
   document.getElementById('quiz-subtitle').value = q.subtitle || '';
@@ -2211,6 +2248,8 @@ async function loadEngage() {
   const c = engSettings.contacts || {};
   document.getElementById('contact-phone1').value = c.phone1 || '';
   document.getElementById('contact-phone2').value = c.phone2 || '';
+  document.getElementById('contact-name1').value = c.name1 || '';
+  document.getElementById('contact-name2').value = c.name2 || '';
   const bn = engSettings.bonus || {};
   document.getElementById('bon-visible').checked = bn.visible === true;
   document.getElementById('bon-enabled').checked = bn.enabled !== false;
@@ -2251,7 +2290,9 @@ async function saveEngage() {
   const on = id => document.getElementById(id).checked;
   const contacts = {
     phone1: document.getElementById('contact-phone1').value.trim(),
-    phone2: document.getElementById('contact-phone2').value.trim()
+    phone2: document.getElementById('contact-phone2').value.trim(),
+    name1: document.getElementById('contact-name1').value.trim(),
+    name2: document.getElementById('contact-name2').value.trim()
   };
   let res;
   try {
@@ -2259,6 +2300,7 @@ async function saveEngage() {
       blocks: { accessories: on('blk-accessories'), bundle: on('blk-bundle'), similar: on('blk-similar'), recent: on('blk-recent') },
       filters: { enabled: on('flt-enabled'), brand: on('flt-brand'), price: on('flt-price'), perf: on('flt-perf') },
       compare: on('opt-compare'), favorites: on('opt-favorites'),
+      online_payment: { enabled: on('pay-online-enabled') },
       contacts,
       bonus: {
         visible: document.getElementById('bon-visible').checked,
@@ -2603,7 +2645,7 @@ async function loadDashboard() {
     <td>${esc(o.city || '—')}</td>
     <td>${fmtPhone(o.phone)}${o.ip ? `<div style="color:var(--muted);font-size:12px;margin-top:3px">${esc(o.ip)}</div>` : ''}</td>
     <td class="order-items-list">${getItemsSummary(o.items)}</td>
-    <td style="white-space:nowrap">${fmtPrice(o.total)}${orderBonusNoteHtml(o)}</td>
+    <td style="white-space:nowrap">${fmtPrice(o.total)}${orderBonusNoteHtml(o)}${orderPaymentStatusHtml(o)}</td>
     <td style="max-width:220px;white-space:pre-wrap" title="${esc(o.message || '')}">${o.message ? esc(o.message.length > 80 ? o.message.slice(0, 80) + '…' : o.message) : '—'}</td>
     <td>
       <select class="status-select" data-prev="${o.status}" onchange="handleStatusChange(${o.id}, this)">
@@ -2786,6 +2828,12 @@ async function saveProduct() {
   if (!article) { showToast('Укажите артикул товара'); return; }
   const brand = document.getElementById('fBrand').value.trim();
   if (!brand) { showToast('Укажите бренд товара'); return; }
+  // Цена обязательна, если это не товар "по запросу" — иначе сумма в заказе считается
+  // нулём, а банк при онлайн-оплате картой такой платёж отклоняет (ошибка "неверная
+  // сумма"). У "по запросу" цены по смыслу нет — отдельно не просим.
+  const priceOnRequest = document.getElementById('fRequest').checked;
+  const priceVal = Number(document.getElementById('fPrice').value);
+  if (!priceOnRequest && !(priceVal > 0)) { showToast('Укажите цену товара (или отметьте «Цена по запросу»)'); return; }
   const _fd = document.getElementById('fDesc');
   if (_fd._richSync) _fd._richSync();
   const specs = collectSpecs('fSpecsList');
@@ -2797,11 +2845,11 @@ async function saveProduct() {
     article,
     brand,
     description: document.getElementById('fDesc').value.trim(),
-    price: document.getElementById('fPrice').value || 0,
+    price: priceVal || 0,
     discount_percent: document.getElementById('fDiscountPercent').value || 0,
     discount_price: document.getElementById('fDiscountPrice').value || 0,
     discount_until: document.getElementById('fDiscountUntil').value || null,
-    price_on_request: document.getElementById('fRequest').checked ? 1 : 0,
+    price_on_request: priceOnRequest ? 1 : 0,
     icon: imgList[0] || null,
     images: imgList.slice(1),
     in_stock: document.getElementById('fInStock').checked ? 1 : 0,
@@ -2900,7 +2948,7 @@ async function loadOrders() {
     <td>${esc(o.city || '—')}</td>
     <td>${fmtPhone(o.phone)}${o.ip ? `<div style="color:var(--muted);font-size:12px;margin-top:3px">${esc(o.ip)}</div>` : ''}</td>
     <td class="order-items-list">${getItemsSummary(o.items)}</td>
-    <td>${o.total > 0 ? fmtPrice(o.total) : '—'}${orderBonusNoteHtml(o)}</td>
+    <td>${o.total > 0 ? fmtPrice(o.total) : '—'}${orderBonusNoteHtml(o)}${orderPaymentStatusHtml(o)}</td>
     <td>
       <select class="status-select" data-prev="${o.status}" onchange="handleStatusChange(${o.id}, this)">
         <option value="new" ${o.status==='new'?'selected':''}>🆕 Новая</option>
@@ -2958,6 +3006,54 @@ async function doDeleteOrder() {
   loadOrders();
 }
 
+// Возврат оплаты картой — тоже с подтверждением словом, как удаление заявки: это
+// реальное движение денег через банк, отменить нельзя (см. /api/admin/orders/:id/bcc-refund).
+let refundOrderId = null;
+let refundMaxAmount = 0;
+async function confirmBccRefund(id) {
+  const data = await apiFetch(`/api/admin/orders/${id}`);
+  if (data.error) { showToast('❌ ' + data.error); return; }
+  refundOrderId = id;
+  refundMaxAmount = Number(data.order.payment_amount || data.order.total) || 0;
+  document.getElementById('refOrderId').textContent = id;
+  document.getElementById('refOrderAmount').textContent = fmtPrice(refundMaxAmount);
+  const amountInput = document.getElementById('refAmountInput');
+  amountInput.value = refundMaxAmount;
+  amountInput.max = refundMaxAmount;
+  document.getElementById('refConfirmText').value = '';
+  updateBccRefundBtn();
+  document.getElementById('bccRefundOverlay').classList.add('open');
+}
+function closeBccRefund() {
+  document.getElementById('bccRefundOverlay').classList.remove('open');
+  refundOrderId = null;
+}
+function updateBccRefundBtn() {
+  const amount = Number(document.getElementById('refAmountInput').value);
+  const amountOk = amount > 0 && amount <= refundMaxAmount;
+  const textOk = document.getElementById('refConfirmText').value.trim().toLowerCase() === 'вернуть';
+  const btn = document.getElementById('refConfirmBtn');
+  btn.disabled = !(amountOk && textOk);
+  btn.style.opacity = (amountOk && textOk) ? '1' : '.45';
+  btn.style.cursor = (amountOk && textOk) ? 'pointer' : 'not-allowed';
+}
+async function doBccRefund() {
+  if (!refundOrderId) return;
+  const amount = Number(document.getElementById('refAmountInput').value);
+  const res = await apiFetch(`/api/admin/orders/${refundOrderId}/bcc-refund`, 'POST', { amount });
+  if (res.error) { showToast('❌ ' + res.error); return; }
+  // Мгновенно деньги приходят только при ПОЛНОЙ отмене в тот же день — частичная (даже
+  // в тот же день) и любой возврат позже идут следующим днём, банк сам так считает.
+  const instant = res.trtype === 22 && amount >= refundMaxAmount;
+  const kind = instant ? 'Отмена — деньги вернутся сегодня же' : (res.trtype === 22 ? 'Отмена (частичная) — деньги придут на следующий день' : 'Возврат — деньги придут на следующий день');
+  if (res.done) showToast('✅ Возврат выполнен банком. ' + kind, 'green');
+  else showToast('↩️ Запрос на возврат отправлен в банк, ждём подтверждения. ' + kind, 'green');
+  closeBccRefund();
+  document.getElementById('orderNotesOverlay').classList.remove('open');
+  loadOrders();
+  loadDashboard();
+}
+
 // Телефон только для отображения, как везде на сайте — "+7 (777) 777-77-09". Поиск и
 // сохранение по-прежнему работают с сырыми цифрами, это не трогаем, только вывод в таблице.
 function fmtPhone(p) {
@@ -2984,6 +3080,8 @@ async function loadCustomers() {
     <td style="color:var(--muted)">${fmtClientNo(c.client_no)}</td>
     <td><strong>${esc(c.name)}</strong></td>
     <td>${fmtPhone(c.phone)}</td>
+    <td>${esc(c.city || '—')}</td>
+    <td>${esc(c.company || '—')}</td>
     <td style="font-size:12px;white-space:nowrap">${extraLines.length ? extraLines.join('<br>') : '<span style="color:var(--muted)">—</span>'}</td>
     <td>${esc(c.email || '—')}</td>
     <td>${c.bonus_balance || 0} ₸</td>
@@ -2992,7 +3090,7 @@ async function loadCustomers() {
     <td style="max-width:220px;white-space:pre-wrap" title="${esc(c.comment || '')}">${c.comment ? esc(c.comment.length > 60 ? c.comment.slice(0, 60) + '…' : c.comment) : '—'}</td>
     <td><button class="action-btn" onclick="openCustomer(${c.id})" title="Редактировать">✏️</button></td>
   </tr>`;
-  }).join('') : '<tr><td colspan="10" style="padding:20px;color:var(--muted)">Клиентов пока нет</td></tr>';
+  }).join('') : '<tr><td colspan="12" style="padding:20px;color:var(--muted)">Клиентов пока нет</td></tr>';
   const pager = document.getElementById('customersPager');
   const pages = Math.ceil(data.total / 30);
   pager.innerHTML = pages > 1 ? Array.from({length:pages}, (_,i) =>
@@ -3349,6 +3447,30 @@ async function openOrderNotes(id, focusNote) {
   document.getElementById('odCity').value = o.city || '';
   document.getElementById('odCompany').value = o.company || '';
   document.getElementById('odPaymentMethod').value = o.payment_method || '—';
+  const payStatusEl = document.getElementById('odPaymentStatus');
+  if (o.payment_provider === 'bcc') {
+    payStatusEl.style.display = '';
+    const map = {
+      paid: ['✅ Оплачено онлайн' + (o.payment_paid_at ? ' — ' + fmtDate(o.payment_paid_at) : ''), 'var(--green, #1a7d3a)'],
+      failed: ['❌ Оплата не прошла', '#d33'],
+      pending: ['⏳ Ожидает оплаты картой', '#b8860b'],
+    };
+    const [text, color] = map[o.payment_status] || map.pending;
+    const refundMap = {
+      pending: ' · ⏳ Возврат в обработке',
+      done: ' · ↩️ Возвращено' + (o.refund_amount ? ` (${o.refund_amount} ₸)` : '') + (o.refunded_at ? ' — ' + fmtDate(o.refunded_at) : ''),
+      failed: ' · ❌ Возврат не прошёл',
+    };
+    payStatusEl.textContent = text + (refundMap[o.refund_status] || '');
+    payStatusEl.style.color = color;
+  } else {
+    payStatusEl.style.display = 'none';
+  }
+  // Возврат — только superadmin (движение денег), только по оплаченной онлайн заявке,
+  // и только если возврат ещё не запущен/не сделан.
+  const canRefund = myRole === 'superadmin' && o.payment_provider === 'bcc' && o.payment_status === 'paid' &&
+    o.refund_status !== 'pending' && o.refund_status !== 'done';
+  document.getElementById('odRefundBtn').style.display = canRefund ? '' : 'none';
   document.getElementById('odDeliveryMethod').value = o.delivery_method || '—';
   document.getElementById('odMessage').value = o.message || '';
   splitItemsIntoPicker('od', o.items);
@@ -3375,6 +3497,8 @@ async function openOrderNotes(id, focusNote) {
     renderOrdersTable(hist, 'Первый заказ этого клиента');
   await renderOrderNotes();
   await renderOrderLog(id);
+  document.getElementById('odBccLogBlock').style.display = o.payment_provider === 'bcc' ? '' : 'none';
+  if (o.payment_provider === 'bcc') await renderBccLog(id);
   document.getElementById('orderNotesOverlay').classList.add('open');
   if (focusNote) {
     const ta = document.getElementById('newNoteText');
@@ -3453,6 +3577,26 @@ async function renderOrderLog(id) {
     </div>`).join('') || '<div style="color:var(--muted);padding:8px 0">История пуста</div>';
 }
 function showOdLogDetail(i) { renderLogDetailModal(odLogRows[i]); }
+// Что мы отправили в банк при оплате (все поля запроса) и что банк прислал в ответ —
+// сырые записи как есть, без причёсывания: для разбора проблем с оплатой картой
+// (см. bcc-pay.js и /api/payments/bcc/notify в server.js).
+async function renderBccLog(id) {
+  const data = await apiFetch(`/api/admin/orders/${id}/bcc-log`);
+  const rows = data.rows || [];
+  const DIR = {
+    initiate: '➡️ Отправили в банк (оплата)', notify: '⬅️ Банк прислал (уведомление)',
+    'refund-initiate': '➡️ Отправили в банк (возврат)', 'refund-response': '⬅️ Банк ответил (возврат)',
+    'refund-error': '❌ Не удалось связаться с банком',
+  };
+  document.getElementById('odBccLogList').innerHTML = rows.map(r => {
+    let pretty = r.raw_body;
+    try { pretty = JSON.stringify(JSON.parse(r.raw_body), null, 2); } catch {}
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
+      <div style="font-size:12px;color:var(--muted)">${DIR[r.direction] || r.direction} · ${fmtDate(r.created_at)}</div>
+      <pre style="white-space:pre-wrap;word-break:break-all;font-size:11px;background:var(--bg);padding:8px;border-radius:6px;margin-top:4px">${esc(pretty)}</pre>
+    </div>`;
+  }).join('') || '<div style="color:var(--muted);padding:8px 0">Пока ничего не отправлялось</div>';
+}
 async function addOrderNote() {
   const text = document.getElementById('newNoteText').value.trim();
   if (!text) return;
@@ -3831,6 +3975,24 @@ function orderBonusNoteHtml(o) {
   if (o.bonus_earned > 0) lines.push(`Начислено ${o.bonus_earned} ₸`);
   if (!lines.length) return '';
   return `<div style="color:var(--accent);font-size:11px;margin-top:3px;font-weight:700">${lines.join(' · ')}</div>`;
+}
+// Бейдж статуса онлайн-оплаты картой (см. bcc-pay.js) — только у заявок с этим способом
+// оплаты; у остальных (счёт/POS/наличные) ничего не показываем, они не онлайн-оплата.
+function orderPaymentStatusHtml(o) {
+  if (o.payment_provider !== 'bcc') return '';
+  const map = {
+    paid: ['✅ Оплачено онлайн', 'var(--green, #1a7d3a)'],
+    failed: ['❌ Оплата не прошла', '#d33'],
+  };
+  const [text, color] = map[o.payment_status] || ['⏳ Ожидает оплаты картой', '#b8860b'];
+  const refundMap = {
+    pending: ['⏳ Возврат в обработке', '#b8860b'],
+    done: ['↩️ Возвращено', '#555'],
+    failed: ['❌ Возврат не прошёл', '#d33'],
+  };
+  const refund = refundMap[o.refund_status];
+  return `<div style="font-size:11px;margin-top:3px;font-weight:700;color:${color}">${text}</div>` +
+    (refund ? `<div style="font-size:11px;margin-top:2px;font-weight:700;color:${refund[1]}">${refund[0]}</div>` : '');
 }
 function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function plainText(s) { const d = document.createElement('div'); d.innerHTML = String(s||''); return (d.textContent || '').replace(/\s+/g,' ').trim(); }

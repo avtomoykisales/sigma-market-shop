@@ -45,6 +45,27 @@ module.exports = {
         // @BotFather после создания бота. Username бота — отдельно, в настройках
         // админки (Вовлечённость → Вход клиентов), он публичный, не секрет.
         TELEGRAM_BOT_TOKEN: '9012778025:AAE78OyV4T5yxMqEQq58uPpKDQATwwQ3WLg',
+
+        // Онлайн-оплата картой через Bank CenterCredit (см. bcc-pay.js). Сейчас здесь
+        // ТЕСТОВЫЕ значения банка (терминал 88888881, тестовый ключ MAC) — платежи
+        // проходят только на тестовом стенде банка, реальных денег не списывают.
+        // Когда банк пришлёт боевые реквизиты (после заявки и прохождения тест-кейсов,
+        // см. itsup-ecom@bcc.kz) — поменять тут три вещи:
+        //   1) BCC_GATEWAY_URL → 'https://3dsecure.bcc.kz/webview'
+        //   2) BCC_MERCHANT_ID и BCC_TERMINAL_ID → то, что пришлёт банк
+        //   3) BCC_MAC_KEY → XOR двух новых ключевых компонент от банка (например, на
+        //      https://xor.pw/), а не сами компоненты по отдельности
+        BCC_GATEWAY_URL: 'https://test3ds.bcc.kz:5445/cgi-bin/cgi_link',
+        BCC_MERCHANT_ID: '00000001',
+        BCC_MERCH_NAME: 'SIGMA MARKET',
+        BCC_TERMINAL_ID: '88888881',
+        BCC_MAC_KEY: '6BB0AC02E47BDF73D98FEB777F3B5294',
+        // Логин/пароль, которые можно передать банку (письмом на itsup-ecom@bcc.kz) для
+        // проверки Basic Auth на уведомлениях об оплате (NOTIFY_URL) — пока пусто, банк
+        // шлёт уведомления без проверки подлинности. Перед боевым режимом стоит настроить:
+        // придумать логин/пароль, вписать сюда и отправить банку для настройки на их стороне.
+        BCC_NOTIFY_AUTH_USER: 'sigmamarket',
+        BCC_NOTIFY_AUTH_PASS: '8uezU3j7yQwRe8gH6EAIogOZ',
       },
     },
   ],

@@ -4,7 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Политика конфиденциальности — SIGMA MARKET</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Основной шрифт — Inter (текст), Lora (заголовки), см. style.css -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css?v={{V}}">
+<script>
+// Тёмная тема: ставим атрибут ДО отрисовки страницы (инлайн, в <head>), иначе был бы
+// виден короткий "блик" светлого фона перед тем как JS из site.js применит тёмную тему.
+try {
+  var _t = localStorage.getItem("theme");
+  if (!_t) _t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (_t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+} catch (e) {}
+</script>
 </head>
 <body class="shop subpage">
 
