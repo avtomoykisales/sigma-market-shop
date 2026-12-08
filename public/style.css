@@ -376,12 +376,12 @@ body.shop .carousel-btn {
 body.shop .carousel-btn:hover { opacity: 0.8; }
 body.shop .carousel-btn.prev { left: auto; right: 78px; }
 body.shop .carousel-btn.next { right: 24px; }
-body.shop .carousel-btn img { width: 24px; height: 24px; object-fit: contain; }
+body.shop .carousel-btn :is(img, svg) { position: absolute; top: 0; left: 0; width: 24px; height: 24px; object-fit: contain; }
 /* Стрелки — чёрный кружок с белой стрелкой (сама картинка). В тёмной теме
    инвертируем в белый кружок — иначе чёрный почти сливается с тёмным фоном;
    в светлой теме, наоборот, оставляем чёрным — белый кружок потерялся бы на
    светлой диагонали баннера. */
-:root[data-theme="dark"] body.shop .carousel-btn img { filter: brightness(0) invert(1); }
+:root[data-theme="dark"] body.shop .carousel-btn :is(img, svg) { filter: brightness(0) invert(1); }
 @media (max-width: 768px) {
   body.shop .carousel-btn { top: auto; bottom: 32px; transform: none; width: 32px; height: 32px; }
 }
@@ -444,7 +444,7 @@ body.shop .link-all {
   transition: opacity .2s;
 }
 body.shop .link-all:hover { opacity: 0.75; }
-body.shop .link-all img { width: 16px; height: 16px; object-fit: contain; }
+body.shop .link-all :is(img, svg) { width: 16px; height: 16px; object-fit: contain; }
 body.shop .link-more {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 14px; font-weight: 600; color: var(--green);
@@ -677,6 +677,25 @@ body.shop .badge-c-hit { background: var(--accent); color: #000; font-size: 11px
 body.shop .badge-c-best { background: var(--green); color: #fff; font-size: 11px; }
 body.shop .badge-c-recommend { background: #1976D2; color: #fff; font-size: 11px; }
 body.shop .badge-c-deal { background: #E5484D; color: #fff; font-size: 11px; }
+/* "🎁" — не в столбике значков, а отдельно в правом нижнем углу картинки товара. */
+body.shop .card-gift {
+  position: absolute; right: 10px; bottom: 10px; z-index: 1; pointer-events: none;
+  font-size: 60px; line-height: 1;
+}
+/* Подарок раз в ~3 с коротко "покачивается и подпрыгивает", а остальное время стоит
+   спокойно — чтобы привлекал внимание, но не дёргался постоянно. */
+body.shop .card-gift { transform-origin: 50% 90%; animation: card-gift-wiggle 3s ease-in-out infinite; }
+@keyframes card-gift-wiggle {
+  0%, 70%, 100% { transform: translateY(0) rotate(0) scale(1); }
+  75% { transform: translateY(-6%) rotate(-12deg) scale(1.08); }
+  80% { transform: translateY(-6%) rotate(10deg) scale(1.08); }
+  85% { transform: translateY(-3%) rotate(-8deg) scale(1.04); }
+  90% { transform: translateY(0) rotate(5deg) scale(1); }
+  95% { transform: rotate(-2deg); }
+}
+@media (prefers-reduced-motion: reduce) { body.shop .card-gift { animation: none; } }
+body.shop .pv-img .card-gift { right: 16px; bottom: 16px; font-size: 88px; }
+body.shop .mini-img .card-gift { right: 5px; bottom: 5px; font-size: 34px; }
 body.shop .badge-discount { background: #E5484D; color: #fff; }
 /* Диагональная лента "Акция" — для скидки, заданной готовой ценой (а не процентом).
    Лежит прямо на .product-card (он теперь overflow:visible специально ради этого — см.
@@ -780,14 +799,14 @@ body.shop .btn-detail {
   transition: opacity .2s;
 }
 body.shop .btn-detail:hover { opacity: 0.75; }
-body.shop .btn-detail img { width: 14px; height: 14px; object-fit: contain; }
+body.shop .btn-detail :is(img, svg) { width: 14px; height: 14px; object-fit: contain; }
 /* В тёмной теме цену карточки и "Подробнее" делаем белыми (не зелёными, как в
    светлой) — так просила Мира, зелёный на тёмном фоне сливался с остальными
    зелёными акцентами. Стрелка — обычная зелёная картинка (arrow-green.png), фильтром
    перекрашиваем её в белую тоже, иначе рядом с белым текстом осталась бы зелёной. */
 :root[data-theme="dark"] body.shop .card-price { color: var(--text); }
 :root[data-theme="dark"] body.shop .btn-detail { color: var(--text); }
-:root[data-theme="dark"] body.shop .btn-detail img { filter: brightness(0) invert(1); }
+:root[data-theme="dark"] body.shop .btn-detail :is(img, svg) { filter: brightness(0) invert(1); }
 body.shop .card-actions-row { padding: 0 16px 14px; }
 body.shop .btn-offer {
   width: 100%; padding: 9px; background: var(--white); color: var(--green);
@@ -977,7 +996,7 @@ body.shop .footer-contact {
   display: flex; align-items: flex-start; gap: 8px;
   font-size: 13px; color: #9ca3af; margin-bottom: 10px; line-height: 1.4;
 }
-body.shop .footer-contact img { width: 14px; height: 14px; object-fit: contain; margin-top: 2px; filter: brightness(0) invert(0.6); flex-shrink: 0; }
+body.shop .footer-contact :is(img, svg) { width: 14px; height: 14px; object-fit: contain; margin-top: 2px; filter: brightness(0) invert(0.6); flex-shrink: 0; }
 body.shop .footer-bottom {
   border-top: 1px solid #1f2937; padding: 20px 0;
   text-align: center; font-size: 12px; color: #6b7280;
@@ -1268,7 +1287,7 @@ body.shop .drawer-card {
   padding: 16px; display: flex; flex-direction: column; gap: 4px;
 }
 body.shop .drawer-card .footer-contact { color: var(--text); margin-bottom: 0; }
-body.shop .drawer-card .footer-contact img { filter: none; }
+body.shop .drawer-card .footer-contact :is(img, svg) { filter: none; }
 body.shop .drawer-social {
   display: inline-flex; align-items: center; gap: 8px;
   color: var(--green); font-size: 14px; font-weight: 700;
@@ -2348,6 +2367,7 @@ body.admin .tag { display: inline-block; padding: 3px 10px; border-radius: 20px;
 body.admin .tag-green { background: var(--green-light); color: var(--green); }
 body.admin .tag-muted { background: #f3f4f6; color: var(--text-muted); }
 body.admin .tag-blue { background: #eff6ff; color: #1d4ed8; }
+body.admin .tag-purple { background: #f3e8ff; color: #6d28d9; }
 body.admin .tag-yellow { background: #fef3c7; color: #92400e; }
 body.admin .tag-orange { background: #ffedd5; color: #9a3412; }
 body.admin .tag-red { background: #fee2e2; color: #991b1b; }
@@ -2715,7 +2735,7 @@ body.shop .acct-chat-attach-preview button { border: none; background: none; cur
 :root[data-theme="dark"] body.shop .card-name { font-size: 16px; line-height: 1.35; min-height: 44px; }
 :root[data-theme="dark"] body.shop .card-price { font-size: 20px; }
 :root[data-theme="dark"] body.shop .card-price.card-price-sale { color: #C0282E; }
-:root[data-theme="dark"] body.shop .btn-detail img { filter: none; }
+:root[data-theme="dark"] body.shop .btn-detail :is(img, svg) { filter: none; }
 :root[data-theme="dark"] body.shop .subcat-slide-icon { background: #fff; }
 :root[data-theme="dark"] body.shop .consult-text p,
 :root[data-theme="dark"] body.shop .cf-field input { color: var(--text); }

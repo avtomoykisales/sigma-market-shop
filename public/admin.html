@@ -803,6 +803,7 @@
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400"><input type="checkbox" value="best"> 🏆 Лучшая покупка</label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400"><input type="checkbox" value="recommend"> 👍 Рекомендуем</label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400"><input type="checkbox" value="deal"> 💰 Выгодная цена</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400"><input type="checkbox" value="gift"> 🎁 +Подарок</label>
           </div>
         </div>
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
@@ -1136,10 +1137,10 @@ let categories = [];
 let subcategories = [];
 // Тот же список значков, что в чекбоксах формы товара (fFeatured) и на самих карточках
 // (public/index.html, seo.js) — здесь только иконка, для компактной ячейки в таблице.
-const BADGE_LABELS = { hit: '⭐', best: '🏆', recommend: '👍', deal: '💰' };
+const BADGE_LABELS = { hit: '⭐', best: '🏆', recommend: '👍', deal: '💰', gift: '🎁' };
 // Те же цвета, что у значков на самих карточках (public/style.css: badge-c-*) — чтобы
 // в таблице товаров было сразу видно, какой именно значок, а не только что он есть.
-const BADGE_TAG_CLASS = { hit: 'tag-yellow', best: 'tag-green', recommend: 'tag-blue', deal: 'tag-red' };
+const BADGE_TAG_CLASS = { hit: 'tag-yellow', best: 'tag-green', recommend: 'tag-blue', deal: 'tag-red', gift: 'tag-purple' };
 // fFeatured — не один select, а несколько чекбоксов (товар может быть сразу и "Хит
 // продаж", и "Выгодная цена") — геттер/сеттер работают со списком отмеченных value.
 function getFeaturedValue() {

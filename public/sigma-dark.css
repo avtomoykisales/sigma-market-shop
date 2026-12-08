@@ -45,7 +45,7 @@
 :root[data-theme="dark"] body.shop .hero-image .carousel-btn { z-index: 4; background: #0D171899; border: 1px solid #ffffff80; }
 :root[data-theme="dark"] body.shop .hero-image .carousel-btn.prev { left: auto; right: 78px; }
 :root[data-theme="dark"] body.shop .hero-image .carousel-btn.next { right: 24px; }
-:root[data-theme="dark"] body.shop .hero-image .carousel-btn img { filter: brightness(0) invert(1); }
+:root[data-theme="dark"] body.shop .hero-image .carousel-btn :is(img, svg) { filter: brightness(0) invert(1); }
 :root[data-theme="dark"] body.shop .hero-dot { background: #ffffff66; }
 :root[data-theme="dark"] body.shop .hero-dot.is-active { background: var(--accent); }
 :root[data-theme="dark"] body.shop .hero-text .btn-catalog { background: var(--accent); color: #152019; }
@@ -57,7 +57,7 @@
 :root[data-theme="dark"] body.shop .card-name { font-size: 16px; line-height: 1.35; }
 :root[data-theme="dark"] body.shop .card-price { font-size: 20px; }
 :root[data-theme="dark"] body.shop .card-price.card-price-sale { color: #C0282E; }
-:root[data-theme="dark"] body.shop .btn-detail img { filter: none; }
+:root[data-theme="dark"] body.shop .btn-detail :is(img, svg) { filter: none; }
 :root[data-theme="dark"] body.shop .subcat-slide-icon { background: #fff; }
 :root[data-theme="dark"] body.shop .subcat-slide-icon img { object-fit: contain; }
 :root[data-theme="dark"] body.shop .consult-text p,

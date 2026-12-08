@@ -58,7 +58,7 @@ const SPA_VIEWS = new Set(['home', 'catalog', 'product', 'notfound', 'articles',
 // при следующей правке любого из этих файлов — перезапуск сервера не нужен.
 function assetVersion() {
   try {
-    const files = ['js/site.js', 'js/product.js', 'js/checkout.js', 'js/account.js', 'style.css'].map(f => path.join(PUBLIC_DIR, f));
+    const files = ['js/site.js', 'js/app.js', 'js/product.js', 'js/checkout.js', 'js/account.js', 'style.css'].map(f => path.join(PUBLIC_DIR, f));
     const mtimes = files.map(f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } });
     return Math.round(Math.max(0, ...mtimes)).toString(36);
   } catch (e) { return 'x'; }
@@ -75,6 +75,17 @@ function renderPage(html, activeView) {
 // init()/loadProducts() в браузере при первом заходе НЕ запрашивали их ещё раз —
 // только seoData.view (home/catalog/product/notFound) означает, что рендерится SPA
 // index.html; для отдельных статических страниц (about.html и т.п.) гидрация не нужна.
+// Убирает из данных каталога то, чего карточки и фильтры не используют: описания и
+// характеристики 48 товаров и тексты чужих подкатегорий занимали больше половины HTML.
+// Страница товара, сравнение и избранное берут полный товар через /api/products/:id, а
+// при смене подкатегории клиент заново запрашивает /api/products вместе с её текстами.
+const HYDRATE_PRODUCT_SKIP = ['description', 'specs', 'images', 'youtube', 'related_ids', 'bundle_ids', 'seo_title', 'seo_description'];
+function slimCatalogHydrate(data, subSlug) {
+  for (const p of data.products) for (const k of HYDRATE_PRODUCT_SKIP) delete p[k];
+  for (const s of (data.facets && data.facets.subcategories) || []) {
+    if (s.slug !== subSlug) { delete s.description; delete s.faq; delete s.gallery; }
+  }
+}
 async function buildHydrate(seoData, req) {
   if (!seoData || !seoData.view) return null;
   const hydrate = { categories: await queryCategories(), settings: await buildPublicSettings() };
@@ -83,11 +94,12 @@ async function buildHydrate(seoData, req) {
     const mc = p.match(/^\/catalog(?:\/([^/]+)(?:\/([^/]+))?)?\/?$/);
     const catSlug = (mc && mc[1]) || 'all';
     const subSlug = (mc && mc[2]) || '';
-    // limit должен совпадать с state.limit в public/index.html — иначе клиент решит,
+    // limit должен совпадать с state.limit в public/js/app.js — иначе клиент решит,
     // что уже получил все товары (page*limit >= total), и не подгрузит остальное при скролле.
     hydrate.products = await queryProducts({
       category: catSlug, subcategory: subSlug, page: 1, limit: 48, sort: 'default', facets: '1'
     });
+    slimCatalogHydrate(hydrate.products, subSlug);
     hydrate.productsFilter = { category: catSlug, subcat: subSlug };
   }
   return hydrate;

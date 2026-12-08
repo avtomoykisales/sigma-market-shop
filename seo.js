@@ -73,17 +73,21 @@ const BADGES = {
   best: '🏆 Лучшая покупка',
   recommend: '👍 Рекомендуем',
   deal: '💰 Выгодная цена',
+  gift: '🎁 +Подарок',
 };
 function featuredBadgesHtml(p, extra) {
   let keys = [];
   // Пока на товаре активна скидка/акция — обычные значки (Хит продаж, Выгодная цена и
   // т.п.) не показываем вообще, чтобы не спорили за внимание с бейджем скидки: скидка
   // и так самая сильная причина купить прямо сейчас.
-  if (!p.old_price) {
-    try { keys = Array.isArray(p.featured) ? p.featured : JSON.parse(p.featured || '[]'); } catch (e) {}
-  }
-  if (!keys.length && !extra) return '';
-  return `<div class="card-badges">${extra || ''}${keys.map(k => BADGES[k] ? `<span class="badge-hit badge-c-${k}">${BADGES[k]}</span>` : '').join('')}</div>`;
+  try { keys = Array.isArray(p.featured) ? p.featured : JSON.parse(p.featured || '[]'); } catch (e) {}
+  // Исключение — "🎁" (ключ gift): не таблетка в общем столбике слева вверху, а отдельный
+  // крупный значок в правом нижнем углу картинки (.card-gift). Это отдельное предложение,
+  // а не "причина купить", поэтому он виден и при скидке.
+  const giftHtml = keys.includes('gift') ? `<span class="card-gift" title="К товару — подарок">🎁</span>` : '';
+  keys = p.old_price ? [] : keys.filter(k => k !== 'gift');
+  if (!keys.length && !extra) return giftHtml;
+  return `<div class="card-badges">${extra || ''}${keys.map(k => BADGES[k] ? `<span class="badge-hit badge-c-${k}">${BADGES[k]}</span>` : '').join('')}</div>${giftHtml}`;
 }
 // Бейдж для товара со скидкой, заданной процентом — отдельно от featuredBadgesHtml(extra),
 // чтобы переиспользовать в карточке каталога и на странице товара одной функцией. Без
@@ -913,6 +917,9 @@ function catIconUrl(icon) {
   if (!icon) return '/assets/icons/cat-wash.png';
   return /^https?:|^\//.test(icon) ? icon : '/icons/' + icon;
 }
+function catThumbUrl(icon) {
+  return !icon || /^https?:|^\//.test(icon) ? catIconUrl(icon) : thumbIconUrl(icon);
+}
 function fmtPriceKzt(n) {
   n = Math.round(Number(n) || 0);
   if (!n) return '0 ₸';
@@ -976,7 +983,7 @@ function productCardHtml(p, idx) {
       ${priceHtml}
       <div class="card-footer-right">
         ${savePillHtml(p, 'card-save-pill')}
-        <a class="btn-detail" href="${url}" onclick="event.stopPropagation();openModal(${p.id});return false;">Подробнее <img src="/assets/icons/arrow-green.png" alt="→"></a>
+        <a class="btn-detail" href="${url}" onclick="event.stopPropagation();openModal(${p.id});return false;">Подробнее <svg viewBox="0 0 24 24" fill="#087737" aria-hidden="true"><path fill-rule="evenodd" d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24ZM6.5 11.3h8.7l-3-3 1-1L17.9 12l-4.7 4.7-1-1 3-3H6.5Z"/></svg></a>
       </div>
     </div>
     <div class="card-actions-row">${addBtn}${cmpBtn}</div>
@@ -1167,7 +1174,7 @@ function homeCategoriesHtml(cats) {
         ${HOME_CAT_DESC[c.slug] ? `<div class="subcat-slide-desc">${esc(HOME_CAT_DESC[c.slug])}</div>` : ''}
         <span class="subcat-slide-arrow" aria-hidden="true">→</span>
       </div>
-      <div class="subcat-slide-icon"><img src="${catIconUrl(c.icon)}" alt="${esc(c.name)}" loading="lazy"></div>
+      <div class="subcat-slide-icon"><img src="${esc(catThumbUrl(c.icon))}" alt="${esc(c.name)}" loading="lazy" onerror="this.onerror=null;this.src='${esc(catIconUrl(c.icon))}'"></div>
     </a>`).join('');
 }
 

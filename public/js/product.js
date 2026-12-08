@@ -124,7 +124,7 @@ async function showProduct(id) {
            <button class="pv-nav next" type="button" onclick="pvNav(1)">›</button>` : ''}
        </div>
        ${pvGallery.length > 1 ? `<div class="pv-thumbs" id="pvThumbs">
-         ${pvGallery.map((fn, i) => `<button class="pv-thumb${i === 0 ? ' active' : ''}" type="button" onclick="pvSetImg(${i})"><img src="${thumbIconUrl(fn)}" alt="" onerror="this.onerror=function(){this.style.opacity=.2};this.src='/icons/${fn}'"></button>`).join('')}
+         ${pvGallery.map((fn, i) => `<button class="pv-thumb${i === 0 ? ' active' : ''}" type="button" onclick="pvSetImg(${i})"><img src="${thumbIconUrl(fn)}" alt="" loading="lazy" onerror="this.onerror=function(){this.style.opacity=.2};this.src='/icons/${fn}'"></button>`).join('')}
        </div>` : ''}`
     : `<div class="pv-img">${pvBadgesHtml}<span style="font-size:90px">${getCatEmoji(p.category_slug)}</span></div>`)
     + pvRibbonHtml;

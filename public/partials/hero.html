@@ -31,40 +31,75 @@
     </div>
   </div>
 
+  <!-- Фото баннера — WebP в нескольких размерах (исходные PNG остались запасным вариантом).
+       Высота баннера фиксированная (350px, на мобильном 280px), фото обрезается по
+       ширине — поэтому sizes не меньше 1000px, а телефонам отдаём версии -m*: только
+       правую часть фото, которая там и видна. Скрытые слайды ленивые, следующий
+       заранее подгружает initHeroSlider() в site.js. -->
   <div class="hero-image">
     <a class="hero-slide-img is-active" href="/catalog/klining/polomoechnye-mashiny"
        onclick="return heroGo('klining','polomoechnye-mashiny')">
-      <img src="/assets/icons/hero-polo.png" alt="Поломоечные машины" fetchpriority="high"
-           onerror="this.onerror=null;this.src='/assets/icons/banner.png'">
+      <picture>
+        <source type="image/webp" media="(max-width: 430px)" sizes="430px"
+                srcset="/assets/icons/hero-polo-m760.webp 760w, /assets/icons/hero-polo-m1140.webp 1140w">
+        <source type="image/webp" sizes="max(100vw, 1000px)"
+                srcset="/assets/icons/hero-polo-1200.webp 1200w, /assets/icons/hero-polo-1600.webp 1600w, /assets/icons/hero-polo-2120.webp 2120w">
+        <img src="/assets/icons/hero-polo.png" alt="Поломоечные машины" fetchpriority="high"
+             onerror="this.onerror=null;this.parentNode.querySelectorAll('source').forEach(function(s){s.remove()});this.src='/assets/icons/banner.png'">
+      </picture>
       <span class="hero-slide-cap">Поломоечные машины</span>
     </a>
     <a class="hero-slide-img" href="/catalog/klining/podmetalnye-mashiny"
        onclick="return heroGo('klining','podmetalnye-mashiny')">
-      <img src="/assets/icons/hero-podmet.png" alt="Подметальные машины"
-           onerror="this.onerror=null;this.src='/assets/icons/banner.png'">
+      <picture>
+        <source type="image/webp" media="(max-width: 430px)" sizes="430px"
+                srcset="/assets/icons/hero-podmet-m760.webp 760w, /assets/icons/hero-podmet-m1140.webp 1140w">
+        <source type="image/webp" sizes="max(100vw, 1000px)"
+                srcset="/assets/icons/hero-podmet-1200.webp 1200w, /assets/icons/hero-podmet-1600.webp 1600w, /assets/icons/hero-podmet-2120.webp 2120w">
+        <img src="/assets/icons/hero-podmet.png" alt="Подметальные машины" loading="lazy"
+             onerror="this.onerror=null;this.parentNode.querySelectorAll('source').forEach(function(s){s.remove()});this.src='/assets/icons/banner.png'">
+      </picture>
       <span class="hero-slide-cap">Подметальные машины</span>
     </a>
     <a class="hero-slide-img" href="/catalog/avtomojka"
        onclick="return heroGo('avtomojka','')">
-      <img src="/assets/icons/hero-avto.png" alt="Оборудование для автомойки"
-           onerror="this.onerror=null;this.src='/assets/icons/banner.png'">
+      <picture>
+        <source type="image/webp" media="(max-width: 430px)" sizes="430px"
+                srcset="/assets/icons/hero-avto-m760.webp 760w, /assets/icons/hero-avto-m1140.webp 1140w">
+        <source type="image/webp" sizes="max(100vw, 1000px)"
+                srcset="/assets/icons/hero-avto-1200.webp 1200w, /assets/icons/hero-avto-1600.webp 1600w, /assets/icons/hero-avto-2120.webp 2120w">
+        <img src="/assets/icons/hero-avto.png" alt="Оборудование для автомойки" loading="lazy"
+             onerror="this.onerror=null;this.parentNode.querySelectorAll('source').forEach(function(s){s.remove()});this.src='/assets/icons/banner.png'">
+      </picture>
       <span class="hero-slide-cap">Оборудование для автомойки</span>
     </a>
     <a class="hero-slide-img" href="/catalog/sto"
        onclick="return heroGo('sto','')">
-      <img src="/assets/icons/hero-sto.png" alt="Оборудование для СТО и автосервиса"
-           onerror="this.onerror=null;this.src='/assets/icons/banner.png'">
+      <picture>
+        <source type="image/webp" media="(max-width: 430px)" sizes="430px"
+                srcset="/assets/icons/hero-sto-m760.webp 760w, /assets/icons/hero-sto-m1140.webp 1140w">
+        <source type="image/webp" sizes="max(100vw, 1000px)"
+                srcset="/assets/icons/hero-sto-1200.webp 1200w, /assets/icons/hero-sto-1600.webp 1600w, /assets/icons/hero-sto-2120.webp 2120w">
+        <img src="/assets/icons/hero-sto.png" alt="Оборудование для СТО и автосервиса" loading="lazy"
+             onerror="this.onerror=null;this.parentNode.querySelectorAll('source').forEach(function(s){s.remove()});this.src='/assets/icons/banner.png'">
+      </picture>
       <span class="hero-slide-cap">Оборудование для СТО и автосервиса</span>
     </a>
     <a class="hero-slide-img" href="/catalog/avtomojka/avtomaticheskie-moyki-dlya-mashin-robotizirovann"
        onclick="return heroGo('avtomojka','avtomaticheskie-moyki-dlya-mashin-robotizirovann')">
-      <img src="/assets/icons/hero-avtomatic.png" alt="Автоматические автомойки"
-           onerror="this.onerror=null;this.src='/assets/icons/banner.png'">
+      <picture>
+        <source type="image/webp" media="(max-width: 430px)" sizes="430px"
+                srcset="/assets/icons/hero-avtomatic-m760.webp 760w, /assets/icons/hero-avtomatic-m1140.webp 1140w">
+        <source type="image/webp" sizes="max(100vw, 1000px)"
+                srcset="/assets/icons/hero-avtomatic-1200.webp 1200w, /assets/icons/hero-avtomatic-1600.webp 1600w, /assets/icons/hero-avtomatic-2120.webp 2120w">
+        <img src="/assets/icons/hero-avtomatic.png" alt="Автоматические автомойки" loading="lazy"
+             onerror="this.onerror=null;this.parentNode.querySelectorAll('source').forEach(function(s){s.remove()});this.src='/assets/icons/banner.png'">
+      </picture>
       <span class="hero-slide-cap">Автоматические автомойки</span>
     </a>
 
-    <button class="carousel-btn prev" type="button" aria-label="Назад" onclick="heroStep(-1)"><img src="/assets/icons/arrow-left.png" alt="←"></button>
-    <button class="carousel-btn next" type="button" aria-label="Вперёд" onclick="heroStep(1)"><img src="/assets/icons/arrow-right.png" alt="→"></button>
+    <button class="carousel-btn prev" type="button" aria-label="Назад" onclick="heroStep(-1)"><svg viewBox="0 0 24 24" fill="#000" aria-hidden="true"><path fill-rule="evenodd" d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24ZM17.5 11.3H8.8l3-3-1-1L6.1 12l4.7 4.7 1-1-3-3h8.7Z"/></svg></button>
+    <button class="carousel-btn next" type="button" aria-label="Вперёд" onclick="heroStep(1)"><svg viewBox="0 0 24 24" fill="#000" aria-hidden="true"><path fill-rule="evenodd" d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24ZM6.5 11.3h8.7l-3-3 1-1L17.9 12l-4.7 4.7-1-1 3-3H6.5Z"/></svg></button>
     <div class="hero-dots" id="heroDots"></div>
   </div>
 </section>

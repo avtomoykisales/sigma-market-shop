@@ -270,7 +270,7 @@
       return;
     }
     var html = items.map(function (p) {
-      var img = p.icon ? window.thumbIconUrl(p.icon) : '/assets/icons/logo.png';
+      var img = p.icon ? window.thumbIconUrl(p.icon) : '/assets/icons/logo-176.webp';
       return '<a class="search-suggest-item" href="/product/' + p.id + '">' +
         '<img src="' + img + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' +
         '<span class="ssi-name">' + escHtml(p.name) + '</span>' +
@@ -354,6 +354,9 @@
     var custToken = tokenGet();
     if (custToken) opts.headers['x-customer-token'] = custToken;
     if (body) opts.body = JSON.stringify(body);
+    // Пока сервер перезапускается (деплой, pm2 restart), nginx отдаёт свою HTML-страницу
+    // 502/504 вместо JSON — r.json() тогда падает с "Unexpected token '<'". Для GET это
+    // такой же временный сбой, как обрыв сети: ниже повторяем запрос.
     try {
       var r = await fetch(url, opts);
       return await r.json();
@@ -363,9 +366,18 @@
       // большинство таких случаев, вместо пустого блока на странице у посетителя.
       // POST (заявки, отзывы и т.п.) не повторяем — нельзя случайно продублировать.
       if (opts.method !== 'GET') throw e;
-      await new Promise(function (res) { setTimeout(res, 600); });
-      var r2 = await fetch(url, opts);
-      return await r2.json();
+      // Перезапуск Node занимает пару секунд — одной попытки через 0.6с не хватало
+      // (так и появилась ошибка «Unexpected token '<'» в отзывах товара #153).
+      // Пробуем ещё дважды: через ~0.8с и через ~2.5с.
+      var delays = [800, 2500], lastErr = e;
+      for (var i = 0; i < delays.length; i++) {
+        await new Promise(function (res) { setTimeout(res, delays[i]); });
+        try {
+          var r2 = await fetch(url, opts);
+          return await r2.json();
+        } catch (e2) { lastErr = e2; }
+      }
+      throw lastErr;
     }
   };
 
@@ -427,6 +439,10 @@
     $('accPhone2').value = ''; $('accNewPassword').value = '';
     $('accResetCode').value = ''; $('accResetNewPassword').value = '';
     $('accWebsite').value = '';
+    // Логотипы окна лежат в data-src — окно есть на каждой странице, но открывают его редко
+    [].forEach.call(ov.querySelectorAll('img[data-src]'), function (im) {
+      im.src = im.getAttribute('data-src'); im.removeAttribute('data-src');
+    });
     ov.classList.add('open');
   };
   window.closeAccountModal = function () { var ov = $('accountOverlay'); if (ov) ov.classList.remove('open'); };
@@ -788,7 +804,13 @@
         d.classList.toggle('is-active', i === idx);
       });
     }
-    function go(n) { idx = (n % slides.length + slides.length) % slides.length; render(); restart(); }
+    // Скрытые слайды — loading="lazy", браузер не качает их, пока они не показаны. Чтобы при
+    // смене слайда не мелькал пустой баннер, следующий подгружаем заранее.
+    function warmNext() {
+      var im = slides[(idx + 1) % slides.length].querySelector('img');
+      if (im) im.loading = 'eager';
+    }
+    function go(n) { idx = (n % slides.length + slides.length) % slides.length; render(); warmNext(); restart(); }
     function restart() { clearInterval(timer); timer = setInterval(function () { go(idx + 1); }, 5000); }
 
     window.heroStep = function (d) { go(idx + d); };
@@ -809,6 +831,7 @@
     });
     render();
     restart();
+    if (document.readyState === 'complete') warmNext(); else window.addEventListener('load', warmNext);
   }
 
   /* ---------- ИНИЦИАЛИЗАЦИЯ ---------- */
