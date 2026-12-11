@@ -268,7 +268,7 @@ async function queryProducts(q) {
     const subcatCatWhere = category && category !== 'all' ? 'AND c.slug = ?' : '';
     const subcatFParams = category && category !== 'all' ? [category] : [];
     const subcatRows = await db.allAsync(
-      `SELECT s.id, s.name, s.slug, s.icon, s.description, s.seo_title, s.seo_description, s.faq, s.sort, s.parent_id,
+      `SELECT s.id, s.name, s.h1, s.slug, s.icon, s.description, s.seo_title, s.seo_description, s.faq, s.sort, s.parent_id,
               s.filter_specs, s.gallery,
               par.slug AS parent_slug,
               (SELECT COUNT(DISTINCT pid) FROM (
@@ -290,7 +290,7 @@ async function queryProducts(q) {
       while (pid && _byId.has(pid)) { _byId.get(pid).cnt += r.own_cnt; pid = _byId.get(pid).parent_id; }
     });
     const subcats = subcatRows.filter(r => r.cnt > 0).map(r => ({
-      name: r.name, slug: r.slug, icon: r.icon, description: r.description,
+      name: r.name, h1: r.h1, slug: r.slug, icon: r.icon, description: r.description,
       seo_title: r.seo_title, seo_description: r.seo_description, faq: r.faq,
       cnt: r.cnt, parent_slug: r.parent_slug, sort: r.sort, gallery: r.gallery,
     }));

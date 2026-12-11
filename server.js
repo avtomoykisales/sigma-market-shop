@@ -353,21 +353,97 @@ app.get('/webhook', (req, res) => {
   }
 });
 
+// Входящие сообщения сохраняем в «Чат с клиентами» админки (chat_messages, channel=
+// 'whatsapp'): клиента ищем по номеру (основной или доп. номера, по последним 10 цифрам),
+// нет такого — заводим карточку с именем из профиля WhatsApp. Ответ админа в этот диалог
+// уходит обратно в WhatsApp (см. POST /api/admin/chats/:customerId). Раньше текст
+// просто пересылался на NOTIFY_PHONE — убрали по просьбе Миры.
+async function customerForWhatsApp(from, profileName) {
+  const digits = String(from || '').replace(/\D/g, '');
+  const d10 = digits.slice(-10);
+  if (d10.length < 10) return null;
+  const find = () => db.getAsync(
+    `SELECT id FROM customers WHERE ${phoneNormSql('phone')} = ? OR ${phoneNormSql("COALESCE(corp_phone,'')")} = ? OR ${phoneNormSql("COALESCE(extra_phone,'')")} = ? ORDER BY id LIMIT 1`,
+    [d10, d10, d10]
+  );
+  let c = await find();
+  if (c) return c.id;
+  const name = String(profileName || '').trim().slice(0, 100) || ('WhatsApp +' + digits);
+  try {
+    const r = await db.runAsync('INSERT INTO customers (name, phone, client_no) VALUES (?, ?, ?)', [name, digits, await nextClientNo()]);
+    return r.lastID;
+  } catch (e) {
+    c = await find();   // два сообщения подряд от нового номера — карточку уже завёл соседний запрос
+    if (c) return c.id;
+    throw e;
+  }
+}
+
+const WA_MIME_EXT = {
+  'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif',
+  'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/mp4': '.m4a', 'audio/aac': '.aac', 'audio/amr': '.amr',
+  'video/mp4': '.mp4', 'video/3gpp': '.3gp', 'application/pdf': '.pdf',
+  'application/msword': '.doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.ms-excel': '.xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+};
+async function saveWhatsAppMedia(mediaId, filename) {
+  const got = await notify.downloadWhatsAppMedia(mediaId);
+  if (!got) return null;
+  const mime = got.mime.split(';')[0].trim();
+  const ext = WA_MIME_EXT[mime] || (path.extname(filename || '').toLowerCase().replace(/[^.\w]/g, '')) || '.bin';
+  const name = 'chat-wa-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) + ext;
+  await fs.promises.writeFile(path.join(CHAT_DIR, name), got.buffer);
+  return '/chat-uploads/' + name;
+}
+
+// Текст и вложение для chat_messages по одному сообщению из webhook'а.
+async function parseWhatsAppMessage(msg) {
+  const t = msg.type;
+  const m = msg[t] || {};
+  let text = '', mediaId = null, filename = null;
+  if (t === 'text') text = m.body || '';
+  else if (t === 'image' || t === 'video' || t === 'sticker') { mediaId = m.id; text = m.caption || ''; }
+  else if (t === 'document') { mediaId = m.id; filename = m.filename; text = m.caption || ''; }
+  else if (t === 'audio') { mediaId = m.id; text = m.voice ? '🎤 Голосовое сообщение' : '🎵 Аудио'; }
+  else if (t === 'location') text = `📍 Геолокация${m.name ? ': ' + m.name : ''}${m.address ? ', ' + m.address : ''}\nhttps://maps.google.com/?q=${m.latitude},${m.longitude}`;
+  else if (t === 'contacts') text = '👤 Контакт: ' + (msg.contacts || []).map(c => [c.name && c.name.formatted_name, ...(c.phones || []).map(p => p.phone)].filter(Boolean).join(' ')).join('; ');
+  else if (t === 'button') text = m.text || '';
+  else if (t === 'interactive') text = (m.button_reply && m.button_reply.title) || (m.list_reply && m.list_reply.title) || '';
+  else if (t === 'reaction') return null;   // реакция-эмодзи на наше сообщение — в чат не пишем
+  else text = `[Сообщение типа «${t}» — откройте WhatsApp на телефоне]`;
+  let attachment = null;
+  if (mediaId) {
+    try { attachment = await saveWhatsAppMedia(mediaId, filename); }
+    catch (e) { notify.logFail('whatsapp_webhook_media', e.message); }
+    if (!attachment && !text) text = '📎 Вложение из WhatsApp (не удалось загрузить — откройте WhatsApp на телефоне)';
+  }
+  return { text: String(text).slice(0, 4000), attachment };
+}
+
 app.post('/webhook', async (req, res) => {
   res.sendStatus(200);   // подтверждаем приём сразу — Meta отключает webhook при таймаутах/ошибках
   try {
     const entries = (req.body && req.body.entry) || [];
     for (const entry of entries) {
       for (const change of (entry.changes || [])) {
-        const messages = (change.value && change.value.messages) || [];
-        for (const msg of messages) {
-          if (msg.type !== 'text') continue;
-          const from = msg.from || '';
-          const text = (msg.text && msg.text.body) || '';
-          const notifyPhone = process.env.NOTIFY_PHONE;
-          if (notifyPhone && text) {
-            notify.sendWhatsAppTo(notifyPhone, `Входящее WhatsApp от +${from}:\n${text}`)
-              .catch(e => notify.logFail('whatsapp_webhook_forward', e.message));
+        const value = change.value || {};
+        const names = {};
+        for (const c of (value.contacts || [])) if (c.wa_id) names[c.wa_id] = c.profile && c.profile.name;
+        for (const msg of (value.messages || [])) {
+          try {
+            if (msg.id && await db.getAsync('SELECT 1 FROM chat_messages WHERE wa_id = ?', [msg.id])) continue;   // повтор webhook'а
+            const parsed = await parseWhatsAppMessage(msg);
+            if (!parsed || (!parsed.text && !parsed.attachment)) continue;
+            const customerId = await customerForWhatsApp(msg.from, names[msg.from]);
+            if (!customerId) continue;
+            const createdAt = msg.timestamp ? new Date(Number(msg.timestamp) * 1000).toISOString().slice(0, 19).replace('T', ' ') : null;
+            await db.runAsync(
+              `INSERT OR IGNORE INTO chat_messages (customer_id, sender, text, attachment, channel, wa_phone, wa_id, created_at)
+               VALUES (?, 'customer', ?, ?, 'whatsapp', ?, ?, COALESCE(?, datetime('now')))`,
+              [customerId, parsed.text, parsed.attachment, String(msg.from || '').replace(/\D/g, ''), msg.id || null, createdAt]
+            );
+          } catch (e) {
+            notify.logFail('whatsapp_webhook', e.message);
           }
         }
       }
@@ -1191,10 +1267,13 @@ async function notifyCustomer(customerId, message) {
 
 // Начисление бонуса за регистрацию + уведомление в личный кабинет — общее для email- и
 // Telegram-регистрации (раньше было только в одном месте, см. старый /api/auth/verify-code).
+// Один раз на клиента: если в bonus_log уже есть 'register' — повторно не начисляем.
 async function awardRegisterBonus(customerId) {
   const s = await getSettings();
   const bonusCfg = s.bonus || {};
   if (bonusCfg.enabled && bonusCfg.register_bonus > 0) {
+    const already = await db.getAsync(`SELECT 1 FROM bonus_log WHERE customer_id = ? AND reason = 'register' LIMIT 1`, [customerId]);
+    if (already) return;
     await db.runAsync('UPDATE customers SET bonus_balance = bonus_balance + ? WHERE id = ?', [bonusCfg.register_bonus, customerId]);
     await db.runAsync('INSERT INTO bonus_log (customer_id, delta, reason) VALUES (?, ?, ?)', [customerId, bonusCfg.register_bonus, 'register']);
     await notifyCustomer(customerId, `Добро пожаловать в SIGMA MARKET! Вам начислено ${bonusCfg.register_bonus} ₸ бонусами за регистрацию.`);
@@ -1247,10 +1326,12 @@ app.post('/api/auth/email/complete-registration', async (req, res) => {
     await auth.consumeRegToken(email, regToken);
 
     const passwordHash = auth.hashPassword(password);
-    // На этот телефон уже могла быть запись (гость оформлял заказ, бонус начислился
-    // автоматически) — довершаем её email/паролем вместо дубликата. Бонус за
-    // регистрацию в этом случае не положен — как и раньше для "доросших" до
-    // регистрации гостевых записей (см. старый /api/auth/verify-code).
+    // На этот телефон уже могла быть запись (гость оформлял заказ — запись создаётся
+    // автоматически при выполнении любого заказа, см. PUT /api/admin/orders/:id/complete)
+    // — довершаем её email/паролем вместо дубликата. Бонус за регистрацию положен и в
+    // этом случае: раньше его тут не давали, и почти все, кто сначала что-то купил, а
+    // потом зарегистрировался, оставались без бонуса. Дважды не начислится — см.
+    // проверку bonus_log в awardRegisterBonus.
     let customer = await db.getAsync('SELECT * FROM customers WHERE phone = ?', [phone]);
     const isNew = !customer;
     if (customer) {
@@ -1261,7 +1342,7 @@ app.post('/api/auth/email/complete-registration', async (req, res) => {
       const r = await db.runAsync(`INSERT INTO customers (name, phone, email, password_hash, registered_at, client_no) VALUES (?, ?, ?, ?, datetime('now'), ?)`, [name, phone, email, passwordHash, await nextClientNo()]);
       customer = { id: r.lastID };
     }
-    if (isNew) await awardRegisterBonus(customer.id);
+    await awardRegisterBonus(customer.id);
     customer = await db.getAsync('SELECT * FROM customers WHERE id = ?', [customer.id]);
     const token = await issueSession(customer.id);
     res.json({ token, customer: customerPublic(customer), isNew });
@@ -1638,8 +1719,8 @@ const DIFF_FIELDS = {
     seo_title: 'SEO-заголовок', seo_description: 'SEO-описание',
     contact_primary: 'Первый контакт (WhatsApp/звонок)',
   },
-  categories: { name: 'Название', slug: 'Slug', description: 'Описание', icon: 'Иконка', seo_title: 'SEO-заголовок', seo_description: 'SEO-описание' },
-  subcategories: { category_id: 'Категория (id)', name: 'Название', slug: 'Slug', description: 'Описание', sort: 'Порядок', icon: 'Иконка', seo_title: 'SEO-заголовок', seo_description: 'SEO-описание' },
+  categories: { name: 'Название', h1: 'H1', slug: 'Slug', description: 'Описание', icon: 'Иконка', seo_title: 'SEO-заголовок', seo_description: 'SEO-описание' },
+  subcategories: { category_id: 'Категория (id)', name: 'Название', h1: 'H1', slug: 'Slug', description: 'Описание', sort: 'Порядок', icon: 'Иконка', seo_title: 'SEO-заголовок', seo_description: 'SEO-описание' },
   articles: { title: 'Заголовок', slug: 'Slug', excerpt: 'Краткое описание', content: 'Текст', cover: 'Обложка', seo_title: 'SEO-заголовок', seo_description: 'SEO-описание', published: { label: 'Опубликовано', bool: true } },
   orders: { name: 'Имя', phone: 'Телефон', email: 'Email', city: 'Город', company: 'Компания', message: 'Комментарий', total: 'Сумма' },
   customers: { name: 'Имя', phone: 'Телефон', email: 'Email', city: 'Город', company: 'Компания', comment: 'Комментарий', bonus_balance: { label: 'Бонусы', bodyKey: 'bonusBalance' } },
@@ -2700,10 +2781,11 @@ app.post('/api/admin/categories', adminAuth, async (req, res) => {
     if (!name) return res.status(400).json({ error: 'Укажите название' });
     const slug = req.body.slug ? slugify(req.body.slug) : slugify(name);
     const r = await db.runAsync(
-      `INSERT INTO categories (name, slug, description, icon, seo_title, seo_description, faq, in_feed, published) VALUES (?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO categories (name, slug, description, icon, seo_title, seo_description, faq, in_feed, published, h1) VALUES (?,?,?,?,?,?,?,?,?,?)`,
       [name, slug, description || '', icon || null,
        (req.body.seo_title || '').trim() || null, (req.body.seo_description || '').trim() || null,
-       jsonFaq(req.body.faq), req.body.in_feed === false ? 0 : 1, req.body.published === false ? 0 : 1]);
+       jsonFaq(req.body.faq), req.body.in_feed === false ? 0 : 1, req.body.published === false ? 0 : 1,
+       (req.body.h1 || '').trim() || null]);
     res.json({ success: true, id: r.lastID });
   } catch (e) { res.status(500).json({ error: /UNIQUE/.test(e.message) ? 'Такой slug уже есть' : e.message }); }
 });
@@ -2717,6 +2799,7 @@ app.put('/api/admin/categories/:id', adminAuth, async (req, res) => {
       slug: (v, body) => (v ? slugify(v) : slugify(body.name || cur.name)),
       description: v => v || '',
       icon: v => v || null,
+      h1: v => (v || '').trim() || null,
       seo_title: v => (v || '').trim() || null,
       seo_description: v => (v || '').trim() || null,
       faq: v => jsonFaq(v),
@@ -2802,12 +2885,12 @@ app.post('/api/admin/subcategories', adminAuth, async (req, res) => {
     if (!category_id || !name) return res.status(400).json({ error: 'Укажите категорию и название' });
     const slug = req.body.slug ? slugify(req.body.slug) : slugify(name);
     const r = await db.runAsync(
-      `INSERT INTO subcategories (category_id, name, slug, description, sort, icon, seo_title, seo_description, parent_id, faq, in_feed, filter_specs, google_category, gallery, published) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO subcategories (category_id, name, slug, description, sort, icon, seo_title, seo_description, parent_id, faq, in_feed, filter_specs, google_category, gallery, published, h1) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [category_id, name, slug, description || '', sort || 0, icon || null,
        (req.body.seo_title || '').trim() || null, (req.body.seo_description || '').trim() || null,
        req.body.parent_id || null, jsonFaq(req.body.faq), req.body.in_feed === false ? 0 : 1,
        jsonArr(req.body.filter_specs), (req.body.google_category || '').trim() || null, jsonGallery(req.body.gallery),
-       req.body.published === false ? 0 : 1]);
+       req.body.published === false ? 0 : 1, (req.body.h1 || '').trim() || null]);
     res.json({ success: true, id: r.lastID });
   } catch (e) { res.status(500).json({ error: /UNIQUE/.test(e.message) ? 'Такой slug уже есть в этой категории' : e.message }); }
 });
@@ -2823,6 +2906,7 @@ app.put('/api/admin/subcategories/:id', adminAuth, async (req, res) => {
       description: v => v || '',
       sort: v => v || 0,
       icon: v => v || null,
+      h1: v => (v || '').trim() || null,
       seo_title: v => (v || '').trim() || null,
       seo_description: v => (v || '').trim() || null,
       parent_id: v => (v && Number(v) !== Number(req.params.id) ? Number(v) : null),
@@ -3157,6 +3241,7 @@ app.get('/api/admin/chats', adminAuth, async (req, res) => {
         (SELECT attachment FROM chat_messages m WHERE m.customer_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastAttachment,
         (SELECT sender FROM chat_messages m WHERE m.customer_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastSender,
         (SELECT created_at FROM chat_messages m WHERE m.customer_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastAt,
+        (SELECT channel FROM chat_messages m WHERE m.customer_id = c.id AND m.sender = 'customer' ORDER BY m.id DESC LIMIT 1) AS lastChannel,
         (SELECT COUNT(*) FROM chat_messages m WHERE m.customer_id = c.id AND m.sender = 'customer' AND m.read_at IS NULL) AS unread
       FROM customers c
       WHERE EXISTS (SELECT 1 FROM chat_messages m WHERE m.customer_id = c.id)
@@ -3173,7 +3258,7 @@ app.get('/api/admin/chats/:customerId', adminAuth, async (req, res) => {
     const customer = await db.getAsync('SELECT id, name, phone, email FROM customers WHERE id = ?', [req.params.customerId]);
     if (!customer) return res.status(404).json({ error: 'Клиент не найден' });
     const rows = await db.allAsync(
-      `SELECT id, sender, admin, text, attachment, created_at, read_at FROM chat_messages WHERE customer_id = ? ORDER BY id ASC LIMIT 200`,
+      `SELECT * FROM (SELECT id, sender, admin, text, attachment, channel, created_at, read_at FROM chat_messages WHERE customer_id = ? ORDER BY id DESC LIMIT 200) ORDER BY id ASC`,
       [req.params.customerId]
     );
     await db.runAsync(
@@ -3191,11 +3276,28 @@ app.post('/api/admin/chats/:customerId', adminAuth, async (req, res) => {
     const attachment = (req.body && req.body.attachment) || null;
     if (attachment && !/^\/chat-uploads\/[\w.-]+$/.test(attachment)) return res.status(400).json({ error: 'Некорректное вложение' });
     if (!text && !attachment) return res.status(400).json({ error: 'Введите сообщение' });
-    const r = await db.runAsync(
-      `INSERT INTO chat_messages (customer_id, sender, admin, text, attachment) VALUES (?, 'admin', ?, ?, ?)`,
-      [req.params.customerId, req.admin.username, text, attachment]
+    // Клиент последний раз написал из WhatsApp — отвечаем туда же (на сайте он может
+    // и не быть зарегистрирован). Не ушло (например, прошло 24 часа) — не сохраняем,
+    // чтобы в админке не висело сообщение, которого клиент не получил.
+    const lastIn = await db.getAsync(
+      `SELECT channel, wa_phone FROM chat_messages WHERE customer_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 1`,
+      [req.params.customerId]
     );
-    res.json({ success: true, id: r.lastID });
+    const viaWhatsApp = !!(lastIn && lastIn.channel === 'whatsapp' && lastIn.wa_phone);
+    if (viaWhatsApp) {
+      const siteUrl = (process.env.SITE_URL || 'https://b2btech.kz').replace(/\/+$/, '');
+      try {
+        await notify.sendWhatsAppReply(lastIn.wa_phone, text, attachment ? siteUrl + attachment : null);
+      } catch (e) {
+        notify.logFail('whatsapp_reply', e.message);
+        return res.status(502).json({ error: 'Не отправлено в WhatsApp: ' + e.message });
+      }
+    }
+    const r = await db.runAsync(
+      `INSERT INTO chat_messages (customer_id, sender, admin, text, attachment, channel) VALUES (?, 'admin', ?, ?, ?, ?)`,
+      [req.params.customerId, req.admin.username, text, attachment, viaWhatsApp ? 'whatsapp' : null]
+    );
+    res.json({ success: true, id: r.lastID, whatsapp: viaWhatsApp });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/admin/customers', adminAuth, async (req, res) => {
@@ -3370,8 +3472,19 @@ app.put('/api/admin/orders/:id/complete', adminAuth, async (req, res) => {
     let customer = order.customer_id ? await db.getAsync('SELECT * FROM customers WHERE id = ?', [order.customer_id]) : null;
     if (!customer && phone) customer = await db.getAsync('SELECT * FROM customers WHERE phone = ?', [phone]);
     if (!customer && phone) {
-      const r = await db.runAsync('INSERT INTO customers (name, phone, client_no) VALUES (?, ?, ?)', [order.name, phone, await nextClientNo()]);
+      const r = await db.runAsync('INSERT INTO customers (name, phone, email, city, company, client_no) VALUES (?, ?, ?, ?, ?, ?)',
+        [order.name, phone, order.email || null, order.city || null, order.company || null, await nextClientNo()]);
       customer = await db.getAsync('SELECT * FROM customers WHERE id = ?', [r.lastID]);
+    } else if (customer) {
+      // Карточка уже есть — дописываем из заказа только пустые поля (email, город,
+      // компания, имя), то, что клиент или менеджер уже заполнили, не перетираем.
+      const fill = (col, val) => (!String(customer[col] || '').trim() && String(val || '').trim()) ? String(val).trim() : null;
+      const upd = { name: fill('name', order.name), email: fill('email', order.email), city: fill('city', order.city), company: fill('company', order.company) };
+      const cols = Object.keys(upd).filter(k => upd[k] != null);
+      if (cols.length) {
+        await db.runAsync(`UPDATE customers SET ${cols.map(c => c + ' = ?').join(', ')} WHERE id = ?`, [...cols.map(c => upd[c]), customer.id]);
+        cols.forEach(c => { customer[c] = upd[c]; });
+      }
     }
     if (customer) req._logCustomerId = customer.id;   // чтобы это попало и в историю клиента
 

@@ -76,6 +76,56 @@ async function sendWhatsAppMeta(phone, text) {
   if (!r.ok) throw new Error('Meta WhatsApp API: ' + r.status + ' ' + (await r.text()));
 }
 
+// Ответ клиенту из админки («Чат с клиентами») в его WhatsApp — текстом или вложением
+// (фото/документ по публичной ссылке на наш сайт, Meta сама скачивает файл). Работает
+// только в 24-часовом окне после последнего сообщения клиента (см. выше) — иначе Meta
+// отвечает ошибкой 131047, её переводим в понятный текст для админа.
+async function sendWhatsAppReply(phone, text, attachmentUrl) {
+  const token = process.env.META_WA_TOKEN, phoneId = process.env.META_WA_PHONE_ID;
+  if (!token || !phoneId) throw new Error('Meta WhatsApp API не настроен');
+  let digits = String(phone).replace(/\D/g, '');
+  digits = TEST_RECIPIENT_DIGIT_FIX[digits] || digits;
+  let payload;
+  if (attachmentUrl) {
+    const isImage = /\.(png|jpe?g|webp)$/i.test(attachmentUrl);
+    const media = { link: attachmentUrl };
+    if (text) media.caption = text;
+    if (!isImage) media.filename = attachmentUrl.split('/').pop();
+    payload = { type: isImage ? 'image' : 'document', [isImage ? 'image' : 'document']: media };
+  } else {
+    payload = { type: 'text', text: { body: text } };
+  }
+  const r = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to: digits, ...payload }),
+  });
+  if (!r.ok) {
+    const body = await r.text();
+    if (/131047|re-engagement/i.test(body)) {
+      throw new Error('Прошло больше 24 часов с последнего сообщения клиента — WhatsApp не даёт написать первым. Позвоните клиенту или дождитесь, пока он напишет снова.');
+    }
+    throw new Error('Meta WhatsApp API: ' + r.status + ' ' + body);
+  }
+}
+
+// Скачать вложение из входящего WhatsApp (фото, голосовое, документ…) по его media id.
+// Возвращает { buffer, mime } или null. Ссылки Meta живут ~5 минут и требуют токен,
+// поэтому качаем сразу при приёме webhook'а и кладём к себе (см. server.js).
+async function downloadWhatsAppMedia(mediaId) {
+  const token = process.env.META_WA_TOKEN;
+  if (!token || !mediaId) return null;
+  const auth = { headers: { 'Authorization': 'Bearer ' + token } };
+  const metaRes = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(mediaId)}`, auth);
+  if (!metaRes.ok) throw new Error('media info: ' + metaRes.status + ' ' + (await metaRes.text()));
+  const info = await metaRes.json();
+  if (!info.url) return null;
+  if (info.file_size && info.file_size > 15 * 1024 * 1024) return null;
+  const fileRes = await fetch(info.url, auth);
+  if (!fileRes.ok) throw new Error('media download: ' + fileRes.status);
+  return { buffer: Buffer.from(await fileRes.arrayBuffer()), mime: info.mime_type || '' };
+}
+
 // Отправка одобренного шаблона сообщения (Message Templates в WhatsApp Manager).
 // В отличие от sendWhatsAppMeta (свободный текст) работает на любой номер без
 // ограничения "тестовых 5 получателей" — именно поэтому TEST_RECIPIENT_DIGIT_FIX
@@ -281,4 +331,4 @@ async function sendReviewRequest(order) {
   return { phone: order.phone, link: reviewLink, productName };
 }
 
-module.exports = { notifyOrder, sendReviewRequest, sendEmailCode, sendWhatsAppTo, hasWhatsApp, logFail };
+module.exports = { notifyOrder, sendReviewRequest, sendEmailCode, sendWhatsAppTo, sendWhatsAppReply, downloadWhatsAppMedia, hasWhatsApp, logFail };

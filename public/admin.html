@@ -35,7 +35,7 @@
     <div class="nav-item" onclick="showPanel('products')" id="nav-products"><span class="icon">📦</span>Товары</div>
     <div class="nav-item" onclick="showPanel('subcats')" id="nav-subcats"><span class="icon">🗂</span>Категории</div>
     <div class="nav-item" onclick="showPanel('articles')" id="nav-articles"><span class="icon">📝</span>Статьи</div>
-    <div class="nav-item" onclick="showPanel('reviews')" id="nav-reviews"><span class="icon">⭐</span>Отзывы товаров</div>
+    <div class="nav-item" onclick="showPanel('reviews')" id="nav-reviews"><span class="icon">⭐</span>Отзывы товаров <span class="nav-badge" id="reviewsNavBadge" style="display:none" title="Отзывы на модерации"></span></div>
     <div class="nav-item" onclick="showPanel('comments')" id="nav-comments"><span class="icon">💬</span>Комментарии к статьям</div>
     <div class="nav-item" onclick="showPanel('engage')" id="nav-engage"><span class="icon">⚙️</span>Настройки</div>
     <div class="nav-item" onclick="showPanel('logs')" id="nav-logs"><span class="icon">📜</span>Журнал</div>
@@ -255,10 +255,17 @@
             <span id="chatThreadsTotal" style="font-size:12px;color:var(--text-muted)"></span>
             <button type="button" class="chat-notif-btn" id="chatNotifBtn" onclick="chatRequestNotifyPermission()" title="Включить уведомления о новых сообщениях">🔔 Уведомления</button>
           </div>
+          <div style="padding:8px 10px;border-bottom:1px solid var(--border)">
+            <button type="button" class="btn-save" style="width:100%" onclick="chatToggleNewSearch()">✏️ Написать клиенту</button>
+            <div id="chatNewBox" style="display:none;margin-top:8px">
+              <input id="chatNewSearch" placeholder="Имя, телефон или ID клиента…" autocomplete="off" style="width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:13px">
+              <div id="chatNewResults" class="rel-results" style="position:static;border-top:1.5px solid var(--border);border-radius:8px;margin-top:6px"></div>
+            </div>
+          </div>
           <div id="chatThreadsList"><p style="padding:14px;color:var(--text-muted);font-size:13px">Загрузка…</p></div>
         </div>
         <div class="chat-convo">
-          <div id="chatConvoEmpty" style="padding:40px;text-align:center;color:var(--text-muted)">Выберите диалог слева</div>
+          <div id="chatConvoEmpty" style="padding:40px;text-align:center;color:var(--text-muted)">Выберите диалог слева или нажмите «✏️ Написать клиенту»</div>
           <div id="chatConvoBody" style="display:none">
             <div class="chat-convo-head">
               <b id="chatConvoName"></b>
@@ -453,6 +460,7 @@
         <div class="form-grid form-grid-2">
           <div class="fg"><label>Название *</label><input id="ctName" placeholder="Клининг"></div>
           <div class="fg"><label>Slug (необязательно)</label><input id="ctSlug" placeholder="klining — сгенерируется автоматически"></div>
+          <div class="fg full"><label>H1 <span style="font-weight:400;text-transform:none;color:var(--muted)"></span></label><input id="ctH1" maxlength="200"></div>
           <div class="fg full"><label>Описание <span style="font-weight:400;text-transform:none;color:var(--muted)"></span></label><textarea id="ctDesc" data-rich="1" style="min-height:150px"></textarea></div>
           <div class="fg"><label>SEO-заголовок (title) <span style="font-weight:400;text-transform:none;color:var(--muted)">— если пусто, генерируется автоматически</span></label><input id="ctSeoTitle" maxlength="120"></div>
           <div class="fg"><label>SEO-описание (meta description) <span style="font-weight:400;text-transform:none;color:var(--muted)">— если пусто, берётся из «Описание»</span></label><textarea id="ctSeoDesc" maxlength="320" style="min-height:60px"></textarea></div>
@@ -833,6 +841,7 @@
       <div class="fg"><label>Родительская подкатегория <span style="font-weight:400;text-transform:none;color:var(--muted)">— для дерева (группа → подгруппа)</span></label><select id="scParent"><option value="">— нет (верхний уровень) —</option></select></div>
       <div class="fg"><label>Название *</label><input id="scName" placeholder="Поломоечные машины"></div>
       <div class="fg"><label>Slug (необязательно)</label><input id="scSlug" placeholder="polomoechnye — сгенерируется автоматически"></div>
+      <div class="fg full"><label>H1 <span style="font-weight:400;text-transform:none;color:var(--muted)">— заголовок на странице раздела;</span></label><input id="scH1" maxlength="200"></div>
       <div class="fg full"><label>Описание <span style="font-weight:400;text-transform:none;color:var(--muted)"></span></label><textarea id="scDesc" data-rich="1" style="min-height:150px"></textarea></div>
       <div class="fg"><label>SEO-заголовок (title) <span style="font-weight:400;text-transform:none;color:var(--muted)">— если пусто, генерируется автоматически</span></label><input id="scSeoTitle" maxlength="120"></div>
       <div class="fg"><label>SEO-описание (meta description) <span style="font-weight:400;text-transform:none;color:var(--muted)">— если пусто, берётся из «Описание»</span></label><textarea id="scSeoDesc" maxlength="320" style="min-height:60px"></textarea></div>
@@ -1035,6 +1044,7 @@
     <div id="cuLogList" style="max-height:220px;overflow:auto;margin:10px 0"></div>
 
     <div class="form-actions">
+      <button class="btn-save" type="button" onclick="chatStartWith(cuId)">💬 Написать клиенту</button>
       <button class="btn-cancel" onclick="document.getElementById('customerOverlay').classList.remove('open')">Закрыть</button>
     </div>
   </div>
@@ -1460,6 +1470,8 @@ async function initApp() {
   chatUpdateNotifBtn();
   chatPollAll();
   if (!chatPollTimer) chatPollTimer = setInterval(chatPollAll, 8000);
+  updateReviewsBadge();
+  if (!reviewsBadgeTimer) reviewsBadgeTimer = setInterval(updateReviewsBadge, 60000);
 }
 function fillContactPrimarySelect() {
   const sel = document.getElementById('fContactPrimary');
@@ -1754,7 +1766,7 @@ async function deleteAdmin(id, username) {
 let catEditId = null, ctIcon = '';
 async function loadCats() {
   const list = await apiFetch('/api/admin/categories');
-  categories = list.map(c => ({ id: c.id, name: c.name, slug: c.slug, description: c.description, icon: c.icon, seo_title: c.seo_title, seo_description: c.seo_description, faq: c.faq, in_feed: c.in_feed, published: c.published }));
+  categories = list.map(c => ({ id: c.id, name: c.name, h1: c.h1, slug: c.slug, description: c.description, icon: c.icon, seo_title: c.seo_title, seo_description: c.seo_description, faq: c.faq, in_feed: c.in_feed, published: c.published }));
   fillCatSelect(); fillCatFilter();
   const tb = document.getElementById('catsTbody');
   tb.innerHTML = list.map(c => `<tr>
@@ -1882,6 +1894,7 @@ function openCatForm(id) {
   document.getElementById('catFormTitle').textContent = id ? 'Редактировать категорию' : 'Новая категория';
   document.getElementById('ctName').value = c ? c.name : '';
   document.getElementById('ctSlug').value = c ? c.slug : '';
+  document.getElementById('ctH1').value = c ? (c.h1 || '') : '';
   initRichEditor('ctDesc');
   document.getElementById('ctDesc')._richSet(c ? (c.description || '') : '');
   document.getElementById('ctSeoTitle').value = c ? (c.seo_title || '') : '';
@@ -1901,6 +1914,7 @@ async function saveCat() {
   const data = {
     name,
     slug: document.getElementById('ctSlug').value.trim(),
+    h1: document.getElementById('ctH1').value.trim() || null,
     description: dEl.value.trim(),
     icon: ctIcon || null,
     seo_title: document.getElementById('ctSeoTitle').value.trim() || null,
@@ -2116,6 +2130,7 @@ async function openSubcatForm(id) {
   fillScParent(s ? s.parent_id : '');
   document.getElementById('scName').value = s ? s.name : '';
   document.getElementById('scSlug').value = s ? s.slug : '';
+  document.getElementById('scH1').value = s ? (s.h1 || '') : '';
   initRichEditor('scDesc');
   document.getElementById('scDesc')._richSet(s ? (s.description || '') : '');
   document.getElementById('scSeoTitle').value = s ? (s.seo_title || '') : '';
@@ -2202,6 +2217,7 @@ async function saveSubcat() {
     category_id: document.getElementById('scCategory').value,
     name,
     slug: document.getElementById('scSlug').value.trim(),
+    h1: document.getElementById('scH1').value.trim() || null,
     description: dEl.value.trim(),
     sort: document.getElementById('scSort').value || 0,
     icon: scIcon || null,
@@ -3089,7 +3105,7 @@ async function loadCustomers() {
     <td>${c.ordersCount || 0}</td>
     <td>${c.registered_at ? fmtDate(c.registered_at) : '—'}</td>
     <td style="max-width:220px;white-space:pre-wrap" title="${esc(c.comment || '')}">${c.comment ? esc(c.comment.length > 60 ? c.comment.slice(0, 60) + '…' : c.comment) : '—'}</td>
-    <td><button class="action-btn" onclick="openCustomer(${c.id})" title="Редактировать">✏️</button></td>
+    <td style="white-space:nowrap"><button class="action-btn" onclick="openCustomer(${c.id})" title="Редактировать">✏️</button> <button class="action-btn" onclick="chatStartWith(${c.id})" title="Написать в чат">💬</button></td>
   </tr>`;
   }).join('') : '<tr><td colspan="12" style="padding:20px;color:var(--muted)">Клиентов пока нет</td></tr>';
   const pager = document.getElementById('customersPager');
@@ -3437,7 +3453,8 @@ async function openOrderNotes(id, focusNote) {
   if (lc) {
     linkedEl.style.display = 'flex';
     linkedEl.innerHTML = `🔗 Привязан к клиенту: <b>${esc(lc.name)}</b> · ${fmtPhone(lc.phone)} · ID ${fmtClientNo(lc.client_no)}` +
-      `<button type="button" class="action-btn" style="margin-left:auto" onclick="openCustomer(${lc.id})">👤 Карточка клиента</button>`;
+      `<button type="button" class="action-btn" style="margin-left:auto" onclick="openCustomer(${lc.id})">👤 Карточка клиента</button>` +
+      `<button type="button" class="action-btn" onclick="chatStartWith(${lc.id})">💬 Написать</button>`;
   } else {
     linkedEl.style.display = 'none';
     linkedEl.innerHTML = '';
@@ -3650,10 +3667,25 @@ async function saveNewOrder() {
 
 // ===== ОТЗЫВЫ ТОВАРОВ =====
 let reviewsRows = [];
+// Цифра в меню рядом с «Отзывы товаров» — сколько отзывов ждут модерации (status=pending).
+// Обновляется при входе, раз в минуту и после любого действия с отзывом (loadReviews);
+// при нуле бейдж скрыт.
+let reviewsBadgeTimer = null;
+async function updateReviewsBadge() {
+  const badge = document.getElementById('reviewsNavBadge');
+  if (!badge) return;
+  try {
+    const data = await apiFetch('/api/admin/reviews?status=pending');
+    const n = (data && data.rows) ? data.rows.length : 0;
+    badge.textContent = n;
+    badge.style.display = n ? '' : 'none';
+  } catch (e) { /* нет доступа или сеть — бейдж не трогаем */ }
+}
 async function loadReviews() {
   const status = document.getElementById('revStatus').value;
   const data = await apiFetch('/api/admin/reviews' + (status ? `?status=${status}` : ''));
   reviewsRows = data.rows || [];
+  updateReviewsBadge();
   const STARS = n => '★'.repeat(n) + '☆'.repeat(5 - n);
   const BTNS = {
     pending: r => `<button class="action-btn" style="color:#16a34a" onclick="setReviewStatus(${r.id},'approved')">✅ Опубликовать</button>
@@ -4011,6 +4043,7 @@ let chatPrevUnread = {};
 let chatPendingFile = null;
 let chatBaseTitle = document.title;
 let chatPollTimer = null;
+let chatDraftThread = null;   // { customer_id, name, draft:true } — диалог, который начал админ
 
 function chatRequestNotifyPermission() {
   if (!('Notification' in window)) { showToast('Браузер не поддерживает уведомления'); return; }
@@ -4027,14 +4060,18 @@ function chatUpdateNotifBtn() {
 
 function chatThreadSnippet(t) {
   const prefix = t.lastSender === 'admin' ? 'Вы: ' : '';
+  if (t.draft) return 'Новый диалог';
   const body = t.lastText ? t.lastText.slice(0, 60) : (t.lastAttachment ? '📷 Фото' : '');
-  return esc(prefix + body);
+  return (t.lastChannel === 'whatsapp' ? '<span class="chat-wa-tag">WhatsApp</span> ' : '') + esc(prefix + body);
 }
 function renderChatThreads(list) {
   const box = document.getElementById('chatThreadsList');
   const totalEl = document.getElementById('chatThreadsTotal');
   if (totalEl) totalEl.textContent = list.length ? `Диалогов: ${list.length}` : '';
   if (!box) return;
+  // Новый диалог, начатый админом (сообщений ещё нет) — показываем сверху, пока
+  // не отправлено первое сообщение и он не появился в списке с сервера.
+  if (chatDraftThread && !list.some(t => t.customer_id === chatDraftThread.customer_id)) list = [chatDraftThread, ...list];
   if (!list.length) { box.innerHTML = '<p style="padding:14px;color:var(--text-muted);font-size:13px">Пока нет обращений</p>'; return; }
   box.innerHTML = list.map(t => `
     <button type="button" class="chat-thread${t.customer_id === chatActiveCustomerId ? ' active' : ''}" onclick="chatOpenThread(${t.customer_id})">
@@ -4105,7 +4142,11 @@ function chatRenderMessages(list, forceBottom) {
   // опирается на положение прокрутки ПРЕДЫДУЩЕГО открытого диалога (или на пустой box
   // при самом первом открытии) и может ошибочно оставить чат не долистанным до конца.
   const wasNearBottom = forceBottom || (box.scrollHeight - box.scrollTop - box.clientHeight < 60);
-  box.innerHTML = (list || []).map(m => {
+  if (!list || !list.length) {
+    box.innerHTML = '<p style="margin:auto;padding:30px;text-align:center;color:var(--text-muted);font-size:13px">Сообщений пока нет — напишите клиенту первым.<br>Он увидит сообщение в личном кабинете, во вкладке «Чат с нами».</p>';
+    return;
+  }
+  box.innerHTML = list.map(m => {
     // Собираем содержимое .chat-bubble в одну строку без переносов: у неё
     // white-space:pre-wrap (чтобы сохранять настоящие переводы строк в тексте
     // сообщения), и любой "технический" перенос строки из самого шаблона
@@ -4116,7 +4157,7 @@ function chatRenderMessages(list, forceBottom) {
     <div class="chat-msg ${m.sender === 'admin' ? 'mine' : 'theirs'}">
       ${m.sender === 'admin' && m.admin ? `<div class="chat-admin-name">${esc(m.admin)}</div>` : ''}
       <div class="chat-bubble">${img}${txt}</div>
-      <div class="chat-time">${fmtDate(m.created_at)}</div>
+      <div class="chat-time">${m.channel === 'whatsapp' ? '<span class="chat-wa-tag">WhatsApp</span> ' : ''}${fmtDate(m.created_at)}</div>
     </div>
   `;
   }).join('');
@@ -4136,6 +4177,12 @@ async function chatOpenThread(customerId, silent) {
   document.getElementById('chatConvoName').textContent = data.customer.name || 'Клиент';
   document.getElementById('chatConvoPhone').textContent = data.customer.phone ? '+' + data.customer.phone : '';
   chatRenderMessages(data.messages, !silent);
+  // Последнее сообщение клиента пришло из WhatsApp — ответ уйдёт туда же (см. сервер).
+  const lastIn = (data.messages || []).filter(m => m.sender === 'customer').pop();
+  const viaWa = !!(lastIn && lastIn.channel === 'whatsapp');
+  document.getElementById('chatConvoInput').placeholder = viaWa ? 'Ответ уйдёт клиенту в WhatsApp…' : ((data.messages || []).length ? 'Ответить клиенту…' : 'Написать клиенту…');
+  if (chatDraftThread && chatDraftThread.customer_id === customerId && (data.messages || []).length) chatDraftThread = null;
+  if (!silent && chatDraftThread && chatDraftThread.customer_id !== customerId) { chatDraftThread = null; renderChatThreads(chatThreadsCache); }
   chatPrevUnread[customerId] = 0;
   const cached = chatThreadsCache.find(t => t.customer_id === customerId);
   if (cached) cached.unread = 0;
@@ -4171,6 +4218,57 @@ function chatClearAttachPreview() {
   box.innerHTML = '';
 }
 
+// Начать (или открыть уже существующий) диалог с клиентом по его id — из карточки
+// клиента, списка клиентов, заказа или поиска во вкладке «Чат». Сервер и так умеет
+// принимать сообщение админа клиенту без истории (POST /api/admin/chats/:id),
+// так что это чисто интерфейс: открываем пустой диалог и ставим курсор в поле ввода.
+async function chatStartWith(customerId, name) {
+  if (!customerId) return;
+  customerId = +customerId;
+  document.querySelectorAll('.overlay.open').forEach(o => o.classList.remove('open'));
+  showPanel('chat');
+  if (!chatThreadsCache.some(t => t.customer_id === customerId)) {
+    chatDraftThread = { customer_id: customerId, name: name || 'Клиент', draft: true };
+  }
+  await chatOpenThread(customerId);
+  if (chatDraftThread && chatDraftThread.customer_id === customerId) {
+    chatDraftThread.name = document.getElementById('chatConvoName').textContent || chatDraftThread.name;
+    renderChatThreads(chatThreadsCache);
+  }
+  document.getElementById('chatNewBox').style.display = 'none';
+  document.getElementById('chatConvoInput').focus();
+}
+function chatToggleNewSearch() {
+  const box = document.getElementById('chatNewBox');
+  const show = box.style.display === 'none';
+  box.style.display = show ? '' : 'none';
+  if (show) { const inp = document.getElementById('chatNewSearch'); inp.value = ''; document.getElementById('chatNewResults').innerHTML = ''; inp.focus(); }
+}
+let chatNewSearchTimer;
+document.addEventListener('input', e => {
+  if (e.target.id !== 'chatNewSearch') return;
+  clearTimeout(chatNewSearchTimer);
+  const q = e.target.value.trim();
+  const resEl = document.getElementById('chatNewResults');
+  if (!q) { resEl.innerHTML = ''; return; }
+  resEl.innerHTML = '<div class="rel-res muted">Ищу…</div>';
+  chatNewSearchTimer = setTimeout(async () => {
+    let data;
+    try { data = await apiFetch('/api/admin/customers?search=' + encodeURIComponent(q) + '&limit=8'); }
+    catch (err) { resEl.innerHTML = '<div class="rel-res muted">Ошибка поиска</div>'; return; }
+    if (e.target.value.trim() !== q) return;   // пока ждали ответ, запрос уже поменяли
+    if (data.error) { resEl.innerHTML = '<div class="rel-res muted">❌ ' + esc(data.error) + '</div>'; return; }
+    const rows = data.customers || [];
+    resEl.innerHTML = rows.map(c =>
+      `<div class="rel-res" data-id="${c.id}">${custResultLabel(c)}</div>`
+    ).join('') || '<div class="rel-res muted">Не найдено</div>';
+    resEl.querySelectorAll('.rel-res[data-id]').forEach(d => d.onclick = () => {
+      const c = rows.find(x => x.id === +d.dataset.id);
+      if (c) chatStartWith(c.id, c.name);
+    });
+  }, 300);
+});
+
 async function chatSend() {
   const input = document.getElementById('chatConvoInput');
   const text = input.value.trim();
@@ -4188,7 +4286,7 @@ async function chatSend() {
   input.value = '';
   chatClearAttachPreview();
   const res = await apiFetch('/api/admin/chats/' + chatActiveCustomerId, 'POST', { text, attachment });
-  if (res.error) { showToast('❌ ' + res.error); return; }
+  if (res.error) { input.value = text; showToast('❌ ' + res.error); return; }   // текст возвращаем в поле, чтобы не пропал
   await chatOpenThread(chatActiveCustomerId, true);
   chatPollAll();
 }

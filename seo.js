@@ -710,7 +710,8 @@ async function categorySeo(base, slug, subSlug, seo) {
   }
 
   const copy = CAT_COPY[slug] || {};
-  seo.h1 = sub ? sub.name : cat.name;
+  // Отдельный H1 из админки, если задан; иначе — название раздела
+  seo.h1 = sub ? ((sub.h1 || '').trim() || sub.name) : ((cat.h1 || '').trim() || cat.name);
   if (sub) {
     seo.title = sub.seo_title
       ? clean(sub.seo_title)

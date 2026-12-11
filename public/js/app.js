@@ -664,9 +664,11 @@ function updateBreadcrumb() {
     }
   }
   // H1 = самое конкретное название раздела
+  // (если в админке задан отдельный H1 — он; в крошках остаётся название)
   let h1 = 'Товары и услуги';
-  if (subName) h1 = subName;
-  else if (state.category !== 'all') h1 = cat ? cat.name : state.category;
+  const curSub = sub.length === 1 ? bySlug[sub[0]] : null;
+  if (subName) h1 = (curSub && curSub.h1 && curSub.h1.trim()) || subName;
+  else if (state.category !== 'all') h1 = cat ? ((cat.h1 && cat.h1.trim()) || cat.name) : state.category;
   document.getElementById('catalogTitle').textContent = h1;
   // Хлебные крошки — отдельной строкой
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

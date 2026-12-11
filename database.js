@@ -149,6 +149,9 @@ db.serialize(async () => {
   await addCol('categories', 'seo_description', 'TEXT');
   await addCol('subcategories', 'seo_title', 'TEXT');
   await addCol('subcategories', 'seo_description', 'TEXT');
+  // Отдельный H1 страницы раздела (пусто → H1 = название; в меню/крошках всегда название)
+  await addCol('categories', 'h1', 'TEXT');
+  await addCol('subcategories', 'h1', 'TEXT');
 
   // FAQ-блок раздела (вопросы-ответы на странице категории/подкатегории + разметка
   // FAQPage для Google) — JSON-массив пар [вопрос, ответ], редактируется в админке.
@@ -438,6 +441,15 @@ db.serialize(async () => {
   )`);
   await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_chat_messages_customer ON chat_messages(customer_id, id DESC)`);
   await addCol('chat_messages', 'attachment', 'TEXT');   // путь к приложенному фото, необязательно
+  // Сообщения из WhatsApp (webhook Meta, см. /webhook в server.js) попадают в тот же чат.
+  // channel: NULL — чат на сайте, 'whatsapp' — пришло из WhatsApp / ответ ушёл в WhatsApp.
+  // wa_phone — номер WhatsApp, с которого написал клиент (на него и уходит ответ; может
+  // отличаться от customers.phone, если совпал доп. номер). wa_id — id сообщения у Meta,
+  // чтобы не задвоить, когда Meta присылает тот же webhook повторно.
+  await addCol('chat_messages', 'channel', 'TEXT');
+  await addCol('chat_messages', 'wa_phone', 'TEXT');
+  await addCol('chat_messages', 'wa_id', 'TEXT');
+  await db.runAsync(`CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_messages_wa_id ON chat_messages(wa_id) WHERE wa_id IS NOT NULL`);
 
   // Дата настоящей регистрации (сам вошёл по коду) — отдельно от created_at, который
   // проставляется и когда запись клиента создаётся автоматически при начислении бонуса
