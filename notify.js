@@ -145,17 +145,37 @@ async function sendWhatsAppTemplate(phone, templateName, langCode, bodyParams, b
       parameters: [{ type: 'text', text: String(buttonUrlParam) }],
     });
   }
-  const r = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      to: digits,
-      type: 'template',
-      template: { name: templateName, language: { code: langCode }, components },
-    }),
+  const body = JSON.stringify({
+    messaging_product: 'whatsapp',
+    to: digits,
+    type: 'template',
+    template: { name: templateName, language: { code: langCode }, components },
   });
-  if (!r.ok) throw new Error('Meta WhatsApp API (template ' + templateName + '): ' + r.status + ' ' + (await r.text()));
+  // 131000 «Something went wrong» (и вообще ответ 5xx) — это временный сбой на стороне
+  // самой Meta, а не ошибка в нашем запросе: Meta советует просто повторить. Повторяем
+  // до 2 раз с паузой 3 и 10 секунд. Ошибки 4xx (неверный шаблон, номер и т.п.) не
+  // повторяем — от повтора они не исчезнут.
+  const delays = [3000, 10000];
+  for (let attempt = 0; ; attempt++) {
+    let r, text = '';
+    try {
+      r = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body,
+      });
+      if (r.ok) return;
+      text = await r.text();
+    } catch (e) {
+      text = 'network: ' + e.message;   // обрыв связи — тоже временное, повторяем
+    }
+    const transient = !r || r.status >= 500 || /"code":\s*131000\b/.test(text);
+    if (!transient || attempt >= delays.length) {
+      throw new Error('Meta WhatsApp API (template ' + templateName + '): ' + (r ? r.status : 'no response') + ' ' + text
+        + (attempt ? ` (после ${attempt + 1} попыток)` : ''));
+    }
+    await new Promise(res => setTimeout(res, delays[attempt]));
+  }
 }
 
 // Meta отклоняет параметры шаблона с переносами строк/табами или 5+ пробелами подряд

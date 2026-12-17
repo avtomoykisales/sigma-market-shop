@@ -53,8 +53,22 @@
   margin: 10px 10px 0; border-radius: 24px;
 }
 
+/* Запасной шрифт на время загрузки Lora: Georgia (или Times New Roman), растянутая под
+   размеры Lora (ширина букв, высота строки). Без этого при подмене шрифта текст менял
+   ширину и высоту, и панель фильтров каталога заметно прыгала (CLS 0,115 в PageSpeed).
+   Числа подобраны замером: size-adjust = ширина Lora / ширина запасного шрифта,
+   ascent/descent = 100,6% / 27,4% (метрики Lora), делённые на size-adjust. */
+@font-face { font-family: 'Lora Fallback'; src: local('Georgia'); font-weight: 100 549;
+  size-adjust: 103.6%; ascent-override: 97.1%; descent-override: 26.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Lora Fallback'; src: local('Georgia Bold'), local('Georgia-Bold'); font-weight: 550 900;
+  size-adjust: 93.7%; ascent-override: 107.4%; descent-override: 29.2%; line-gap-override: 0%; }
+@font-face { font-family: 'Lora Fallback 2'; src: local('Times New Roman'), local('TimesNewRomanPSMT'); font-weight: 100 549;
+  size-adjust: 114%; ascent-override: 88.2%; descent-override: 24%; line-gap-override: 0%; }
+@font-face { font-family: 'Lora Fallback 2'; src: local('Times New Roman Bold'), local('TimesNewRomanPS-BoldMT'); font-weight: 550 900;
+  size-adjust: 111.9%; ascent-override: 89.9%; descent-override: 24.5%; line-gap-override: 0%; }
+
 body.shop {
-  font-family: 'Lora', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Lora', 'Lora Fallback', 'Lora Fallback 2', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   line-height: 1.6;
 }
 body.shop h1,
@@ -70,12 +84,12 @@ body.shop button,
 body.shop input,
 body.shop select,
 body.shop textarea {
-  font-family: 'Lora', 'Georgia', sans-serif;
+  font-family: 'Lora', 'Lora Fallback', 'Lora Fallback 2', 'Georgia', sans-serif;
 }
 body.shop .card-article,
 body.shop .specs-table,
 body.shop .qs-val {
-  font-family: 'Lora', 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: 'Lora', 'Lora Fallback', 'Lora Fallback 2', 'IBM Plex Mono', ui-monospace, monospace;
 }
 
 /* ==================== СБРОС ==================== */
@@ -95,7 +109,7 @@ html { scroll-behavior: smooth; overflow-x: clip; }
    к верху и просто уезжала вместе со страницей. */
 body { overflow-x: clip; }
 body {
-  font-family: 'Lora', 'Georgia', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Lora', 'Lora Fallback', 'Lora Fallback 2', 'Georgia', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: var(--bg); color: var(--text);
 }
 button, input, select, textarea { font-family: inherit; color: inherit; }
@@ -185,6 +199,8 @@ body.shop .nav-link--catalog {
   background: var(--green); color: #fff; border-radius: 8px;
   padding: 9px 13px;
 }
+body.shop .nav-link--catalog { display: inline-flex; align-items: center; gap: 8px; }
+body.shop .nav-catalog-icon { flex: none; }
 body.shop .nav-link--catalog:hover { background: var(--green-dark); color: #fff; }
 body.shop .nav-link--catalog.active { color: var(--accent); font-weight: 600; }
 body.shop .nav-link--catalog.active::after { display: none; }
@@ -972,7 +988,7 @@ body.shop .footer-inner {
 body.shop .footer-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 body.shop .footer-logo-img { height: 58px; width: auto; object-fit: contain; filter: brightness(0) invert(1); opacity: 0.9; }
 body.shop .footer-logo-text { font-size: 18px; font-weight: 900; color: white; }
-body.shop .footer-logo-word { display: flex; flex-direction: column; line-height: 1.1; font-family: 'Lora', 'Georgia', serif; font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
+body.shop .footer-logo-word { display: flex; flex-direction: column; line-height: 1.1; font-family: 'Lora', 'Lora Fallback', 'Lora Fallback 2', 'Georgia', serif; font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
 body.shop .footer-logo-word-sigma { color: #E8B923; }
 body.shop .footer-logo-word-market {
   background: linear-gradient(135deg, #5CA336 0%, #A8D96C 100%);
@@ -1740,23 +1756,75 @@ body.shop .acc-resend {
 }
 body.shop .acc-resend:disabled { cursor: default; opacity: .7; }
 
-/* --- Подкатегории (лента над каталогом) --- */
+/* --- Подкатегории (карточки с фото над каталогом) --- */
 body.shop .subcat-bar { margin: 4px 0 22px; }
-body.shop .subcat-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
-body.shop .subcat-chip {
-  background: var(--white); border: 1.5px solid var(--green); border-radius: 20px;
-  padding: 7px 14px; font-size: 12.5px; font-weight: 600; color: var(--text);
-  cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px;
+body.shop .subcat-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px;
 }
-body.shop .subcat-chip:hover { border-color: var(--green); color: var(--green); }
-body.shop .subcat-chip.active { background: var(--green); border-color: var(--green); color: #fff; }
-body.shop .subcat-chip span { font-size: 11px; font-weight: 700; opacity: .55; }
-body.shop .subcat-chip.active span { opacity: .8; }
-body.shop .subcat-chip-up {
-  background: var(--green-light); border-color: transparent; color: var(--green); font-weight: 700;
+body.shop .subcat-card {
+  display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 6px 9px 6px 6px;
+  background: var(--white); border: 1.5px solid var(--border); border-radius: 12px;
+  color: var(--text); text-decoration: none; cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  transition: border-color .15s, box-shadow .15s, transform .15s, background .15s;
 }
-body.shop .subcat-chip-up:hover { background: var(--green); color: #fff; }
-body.shop .subcat-chip-group:not(.active) { border-color: var(--green); color: var(--green); }
+body.shop .subcat-card:hover { border-color: var(--green); box-shadow: 0 6px 18px rgba(66,107,41,.14); transform: translateY(-1px); }
+body.shop .subcat-card-img {
+  flex: 0 0 44px; width: 44px; height: 44px; border-radius: 9px; background: #fff;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+body.shop .subcat-card-img img { width: 100%; height: 100%; object-fit: contain; padding: 1px; }
+body.shop .subcat-card-img.is-empty { background: var(--green-light) url('/assets/icons/cat-wash.png') center/60% no-repeat; }
+body.shop .subcat-card-text { display: block; min-width: 0; font-size: 11.5px; line-height: 1.3; }
+body.shop .subcat-card-name {
+  display: inline; font-size: 11.5px; font-weight: 700; line-height: 1.3; color: inherit;
+  overflow-wrap: anywhere;
+}
+body.shop .subcat-card-cnt {
+  display: inline-block; margin-left: 5px; vertical-align: 1px; white-space: nowrap;
+  font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 7px; border-radius: 999px;
+  background: var(--green-light); color: var(--green);
+}
+body.shop .subcat-card.active { border-color: var(--green); background: var(--green-light); box-shadow: inset 0 0 0 1px var(--green); }
+body.shop .subcat-card.active .subcat-card-cnt { background: var(--green); color: #fff; }
+/* «Все категории» / «Все «группа»» — зелёная плитка */
+body.shop .subcat-card-icon {
+  flex: 0 0 38px; width: 38px; height: 38px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--green-light); color: var(--green);
+}
+body.shop .subcat-card--all.active {
+  background: linear-gradient(135deg, #4E7D31 0%, var(--green) 55%, #2F5220 100%);
+  border-color: transparent; color: #fff; box-shadow: 0 6px 16px rgba(66,107,41,.28);
+}
+body.shop .subcat-card--all.active .subcat-card-icon { background: #fff; color: #fff; }
+body.shop .subcat-card--all .subcat-card-icon img { width: 31px; height: 31px; }
+/* иконка «Все категории» — зелёная сетка на прозрачном фоне, поэтому подложка всегда белая (и в тёмной теме) */
+body.shop .subcat-card--all .subcat-card-icon, :root[data-theme="dark"] body.shop .subcat-card--all .subcat-card-icon { background: #fff; }
+body.shop .subcat-card--all.active .subcat-card-cnt { background: rgba(0,0,0,.22); color: #fff; }
+body.shop .subcat-card--up { background: var(--green-light); border-color: transparent; color: var(--green); }
+body.shop .subcat-card--up .subcat-card-icon { background: var(--white); }
+:root[data-theme="dark"] body.shop .subcat-card { box-shadow: none; }
+:root[data-theme="dark"] body.shop .subcat-card-cnt { background: rgba(255,255,255,.08); color: #C9DBB4; }
+:root[data-theme="dark"] body.shop .subcat-card-icon { background: rgba(255,255,255,.08); color: #C9DBB4; }
+:root[data-theme="dark"] body.shop .subcat-card.active:not(.subcat-card--all) { background: rgba(131,169,90,.14); border-color: #83A95A; box-shadow: inset 0 0 0 1px #83A95A; }
+:root[data-theme="dark"] body.shop .subcat-card.active .subcat-card-cnt { background: #83A95A; color: #0B1718; }
+:root[data-theme="dark"] body.shop .subcat-card--all.active .subcat-card-cnt { background: rgba(0,0,0,.28); color: #fff; }
+:root[data-theme="dark"] body.shop .subcat-card--up { background: rgba(131,169,90,.12); color: #C9DBB4; }
+/* телефон: одна строка с горизонтальной прокруткой, как лента */
+@media (max-width: 700px) {
+  body.shop .subcat-bar { margin: 0 0 16px; }
+  body.shop .subcat-grid {
+    display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 8px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  body.shop .subcat-grid::-webkit-scrollbar { display: none; }
+  body.shop .subcat-card { flex: 0 0 196px; min-height: 58px; scroll-snap-align: start; }
+  body.shop .subcat-card--all, body.shop .subcat-card--up { flex-basis: 136px; }
+  body.shop .subcat-card-img { flex-basis: 46px; width: 46px; height: 46px; }
+  body.shop .subcat-card-name { font-size: 11.5px; }
+  body.shop .subcat-card--all.active { box-shadow: none; }
+}
 /* дерево в боковом фильтре */
 body.shop .filter-check-child { position: relative; }
 body.shop .filter-check-child::before { content: '·'; position: absolute; left: 4px; color: var(--text-muted); }

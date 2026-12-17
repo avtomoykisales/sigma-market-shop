@@ -545,8 +545,8 @@ function applyCatalogMeta() {
       setMeta('Поиск: ' + state.search + ' — SIGMA MARKET',
         'Результаты поиска по каталогу SIGMA MARKET.', '/catalog', 'noindex, follow');
     } else {
-      setMeta('Оборудование для автомоек, СТО и клининга в Казахстане | SIGMA MARKET',
-        'Профессиональное оборудование для автомоек, СТО и клининга в Казахстане. Подбор, поставка, монтаж, доставка, пусконаладка и сервис | SIGMA MARKET.',
+      setMeta('Каталог оборудования для автомоек, СТО и клининга — SIGMA MARKET',
+        'Автоматические автомойки AquaShark, АВД, подъемники Nussbaum, шиномонтаж HOFMANN, компрессоры, поломоечные и подметальные машины. Подбор, поставка, монтаж, доставка, пусконаладка и сервис.',
         '/catalog');
     }
     return;
@@ -665,7 +665,7 @@ function updateBreadcrumb() {
   }
   // H1 = самое конкретное название раздела
   // (если в админке задан отдельный H1 — он; в крошках остаётся название)
-  let h1 = 'Товары и услуги';
+  let h1 = 'Каталог оборудования для автомоек, СТО и клининга';
   const curSub = sub.length === 1 ? bySlug[sub[0]] : null;
   if (subName) h1 = (curSub && curSub.h1 && curSub.h1.trim()) || subName;
   else if (state.category !== 'all') h1 = cat ? ((cat.h1 && cat.h1.trim()) || cat.name) : state.category;
@@ -675,7 +675,7 @@ function updateBreadcrumb() {
   const sep = ' <span style="color:#9aa39a">›</span> ';
   const parts = [
     '<a href="/" onclick="showHome();return false">Главная</a>',
-    '<a href="/catalog" onclick="showCatalog(\'all\');return false">Товары и услуги</a>',
+    '<a href="/catalog" onclick="showCatalog(\'all\');return false">Каталог</a>',
   ];
   if (state.category !== 'all') {
     const cs = state.category;
@@ -945,20 +945,43 @@ function renderSubcatBar() {
   const par = level ? bySlug[level] : null;
   // Название подкатегории в табе — всегда полностью, как в админке (раньше тут
   // вырезался повторяющийся префикс родителя, но Мира попросила не сокращать).
-  const chip = s => `<button class="subcat-chip${sel === s.slug ? ' active' : ''}" onclick="pickSubcat('${esc(s.slug)}')">${esc(s.name)} <span>${s.cnt}</span></button>`;
+  // Карточки подкатегорий: фото (иконка подкатегории или первый товар — s.thumb с сервера),
+  // полное название и бейдж с количеством; первая плитка — зелёная «Все категории».
+  const thumb = s => s.thumb
+    ? `<span class="subcat-card-img"><img src="${catThumbUrl(s.thumb)}" alt="" width="44" height="44" decoding="async" onerror="this.onerror=function(){this.closest('.subcat-card-img').classList.add('is-empty');this.remove()};this.src='${catIconUrl(s.thumb)}'"></span>`
+    : `<span class="subcat-card-img is-empty"></span>`;
+  const card = s => `<a class="subcat-card${sel === s.slug ? ' active' : ''}" href="/catalog/${esc(state.category)}/${esc(s.slug)}" onclick="pickSubcat('${esc(s.slug)}');return false;">
+      ${thumb(s)}
+      <span class="subcat-card-text"><span class="subcat-card-name">${esc(s.name)}</span><span class="subcat-card-cnt">${s.cnt}</span></span>
+    </a>`;
+  const ICON_ALL = `<img src="/assets/subcat-icons/_all.webp?v=2" alt="" width="31" height="31" decoding="async">`;
+  const ICON_UP = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
+  const allTile = (label, cnt, active, onclick, href) => `<a class="subcat-card subcat-card--all${active ? ' active' : ''}" href="${href}" onclick="${onclick};return false;">
+      <span class="subcat-card-icon">${ICON_ALL}</span>
+      <span class="subcat-card-text"><span class="subcat-card-name">${label}</span>${cnt != null ? `<span class="subcat-card-cnt">${cnt}</span>` : ''}</span>
+    </a>`;
 
   let html = '';
   if (level) {
     const upSlug = par.parent_slug || '';
     const upLabel = upSlug ? bySlug[upSlug].name : 'Все разделы';
-    html += `<button class="subcat-chip subcat-chip-up" onclick="pickSubcat('${esc(upSlug)}')">‹ ${upLabel}</button>`;
-    html += `<button class="subcat-chip subcat-chip-group${sel === level ? ' active' : ''}" onclick="pickSubcat('${esc(level)}')">Все «${par.name}» <span>${par.cnt}</span></button>`;
+    html += `<a class="subcat-card subcat-card--up" href="/catalog/${esc(state.category)}${upSlug ? '/' + esc(upSlug) : ''}" onclick="pickSubcat('${esc(upSlug)}');return false;">
+      <span class="subcat-card-icon">${ICON_UP}</span>
+      <span class="subcat-card-text"><span class="subcat-card-name">${esc(upLabel)}</span></span>
+    </a>`;
+    html += allTile(`Все «${esc(par.name)}»`, par.cnt, sel === level, `pickSubcat('${esc(level)}')`, `/catalog/${esc(state.category)}/${esc(level)}`);
   } else {
-    html += `<button class="subcat-chip${sel ? '' : ' active'}" onclick="clearSubcatFilter()">Все</button>`;
+    // число на «Все категории» — сколько товаров во всём разделе; запоминаем его, пока
+    // подкатегория не выбрана, чтобы при выборе подкатегории оно не прыгало
+    const noOtherFilters = Object.entries(state.filters).every(([k, v]) => k === 'subcat' || k === 'specFilters' || v == null || v === '' || (Array.isArray(v) && !v.length)) && !state.search;
+    if (!sel && state.total && noOtherFilters) state.allSubcatCnt = { cat: state.category, n: state.total };
+    const cached = state.allSubcatCnt && state.allSubcatCnt.cat === state.category ? state.allSubcatCnt.n : null;
+    const total = cached != null ? cached : rowItems.reduce((n, s) => n + (s.cnt || 0), 0);
+    html += allTile('Все категории', total, !sel, 'clearSubcatFilter()', `/catalog/${esc(state.category)}`);
   }
-  html += rowItems.map(chip).join('');
+  html += rowItems.map(card).join('');
   bar.style.display = 'block';
-  bar.innerHTML = `<div class="subcat-row">${html}</div>`;
+  bar.innerHTML = `<div class="subcat-grid">${html}</div>`;
 }
 function pickSubcat(slug) {
   state.filters.subcat = slug ? [slug] : [];
@@ -1389,7 +1412,7 @@ const ALL_CATALOG_ABOUT = `
 </ul>
 <p>Подбираем оборудование для новых автомоечных комплексов и модернизации действующих объектов.</p>
 <h3>Оборудование для СТО и автосервисов</h3>
-<p>Раздел <a href="/catalog/sto">оборудования для СТО</a> включает автомобильные подъёмники, компрессоры, шиномонтажные и балансировочные станки, диагностическое оборудование, гидравлические прессы и профессиональный инструмент.</p>
+<p>Раздел <a href="https://b2btech.kz/catalog/sto">оборудование для СТО и автосервиса</a>: <a href="https://b2btech.kz/catalog/sto/avtopodemniki-dlya-sto-i-avtoservisa">автоподъемники</a> (<a href="https://b2btech.kz/catalog/sto/dvuhstoechnye-podemniki">двухстоечные</a>, <a href="https://b2btech.kz/catalog/sto/chetyrehstoechnye-podemniki">четырехстоечные</a>, <a href="https://b2btech.kz/catalog/sto/nozhnichnye-podemniki-dlya-avto">ножничные</a>), <a href="https://b2btech.kz/catalog/sto/shinomontazhnoe-oborudovanie">шиномонтажное оборудование</a> и <a href="https://b2btech.kz/catalog/sto/balansirovochnye-stanki-dlya-shinomontazha">балансировочные станки</a> HOFMANN, <a href="https://b2btech.kz/catalog/sto/kompressory-porshnevye-vozdushnye">воздушные компрессоры</a>, <a href="https://b2btech.kz/catalog/sto/pressy-gidravlicheskie-dlya-sto-i-avtoservisa">гидравлические прессы</a>, <a href="https://b2btech.kz/catalog/sto/oborudovanie-dlya-zameny-masla-samoa">оборудование для замены масла</a>, <a href="https://b2btech.kz/catalog/sto/maslorazdatochnoe-oborudovanie">маслораздаточное оборудование</a> и <a href="https://b2btech.kz/catalog/sto/oborudovanie-dlya-konsistentnoy-smazki">нагнетатели консистентной смазки</a>.</p>
 <p>Оборудование предназначено для оснащения станций технического обслуживания, шиномонтажных мастерских и автосервисных предприятий.</p>
 <h3>Профессиональное оборудование для клининга</h3>
 <p>В разделе <a href="/catalog/klining">оборудования для клининга</a> можно выбрать технику для профессиональной уборки коммерческих, промышленных и общественных помещений:</p>

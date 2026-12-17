@@ -593,7 +593,7 @@
 
         <h3 style="margin:26px 0 6px">КП (коммерческое предложение)</h3>
         <label class="eng-check"><input type="checkbox" id="kp-instant"> Мгновенное скачивание (по коду на телефон) — если выключено, кнопка работает как раньше, через обычную заявку</label>
-        <div class="fg" style="margin-top:10px"><label>Бесплатная доставка при заказе от (₸)</label><input id="kp-threshold" placeholder="1000000"></div>
+        <div class="fg" style="margin-top:10px"><label>Бесплатная доставка при заказе от (₸)</label><input id="kp-threshold" placeholder="2000000"></div>
         <p style="color:var(--muted);font-size:12px;margin-top:6px">Ниже этой суммы в КП пишется «Уточняйте у менеджера».</p>
 
         <h3 style="margin:26px 0 6px">Отзывы</h3>
@@ -2327,7 +2327,7 @@ async function saveEngage() {
       },
       kp: {
         instantDownload: document.getElementById('kp-instant').checked,
-        freeDeliveryThreshold: Number(document.getElementById('kp-threshold').value) || 1000000
+        freeDeliveryThreshold: Number(document.getElementById('kp-threshold').value) || 2000000
       },
       reviews_followup: { enabled: document.getElementById('rev-followup').checked },
       telegram: {

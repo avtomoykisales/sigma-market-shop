@@ -412,7 +412,7 @@ const ALL_CATALOG_ABOUT = `
 </ul>
 <p>Подбираем оборудование для новых автомоечных комплексов и модернизации действующих объектов.</p>
 <h3>Оборудование для СТО и автосервисов</h3>
-<p>Раздел <a href="/catalog/sto">оборудования для СТО</a> включает автомобильные подъёмники, компрессоры, шиномонтажные и балансировочные станки, диагностическое оборудование, гидравлические прессы и профессиональный инструмент.</p>
+<p>Раздел <a href="https://b2btech.kz/catalog/sto">оборудование для СТО и автосервиса</a>: <a href="https://b2btech.kz/catalog/sto/avtopodemniki-dlya-sto-i-avtoservisa">автоподъемники</a> (<a href="https://b2btech.kz/catalog/sto/dvuhstoechnye-podemniki">двухстоечные</a>, <a href="https://b2btech.kz/catalog/sto/chetyrehstoechnye-podemniki">четырехстоечные</a>, <a href="https://b2btech.kz/catalog/sto/nozhnichnye-podemniki-dlya-avto">ножничные</a>), <a href="https://b2btech.kz/catalog/sto/shinomontazhnoe-oborudovanie">шиномонтажное оборудование</a> и <a href="https://b2btech.kz/catalog/sto/balansirovochnye-stanki-dlya-shinomontazha">балансировочные станки</a> HOFMANN, <a href="https://b2btech.kz/catalog/sto/kompressory-porshnevye-vozdushnye">воздушные компрессоры</a>, <a href="https://b2btech.kz/catalog/sto/pressy-gidravlicheskie-dlya-sto-i-avtoservisa">гидравлические прессы</a>, <a href="https://b2btech.kz/catalog/sto/oborudovanie-dlya-zameny-masla-samoa">оборудование для замены масла</a>, <a href="https://b2btech.kz/catalog/sto/maslorazdatochnoe-oborudovanie">маслораздаточное оборудование</a> и <a href="https://b2btech.kz/catalog/sto/oborudovanie-dlya-konsistentnoy-smazki">нагнетатели консистентной смазки</a>.</p>
 <p>Оборудование предназначено для оснащения станций технического обслуживания, шиномонтажных мастерских и автосервисных предприятий.</p>
 <h3>Профессиональное оборудование для клининга</h3>
 <p>В разделе <a href="/catalog/klining">оборудования для клининга</a> можно выбрать технику для профессиональной уборки коммерческих, промышленных и общественных помещений:</p>
@@ -546,12 +546,12 @@ async function productSeo(base, id, seo) {
 
     // Бесплатная доставка — два реальных порога, оба указаны на странице «Доставка и
     // оплата» (delivery.html): по Алматы от 80 000 ₸, по всему Казахстану от суммы
-    // из настроек (по умолчанию 1 000 000 ₸). Ниже 80 000 ₸ стоимость рассчитывается
+    // из настроек (по умолчанию 2 000 000 ₸). Ниже 80 000 ₸ стоимость рассчитывается
     // индивидуально транспортной компанией — фиксированного числа нет, а Google требует
     // конкретную ставку, поэтому для таких товаров shippingDetails не даём вовсе:
     // лучше промолчать, чем указать заведомо неверную стоимость.
     const almatyFreeThreshold = 80000;
-    let freeDeliveryThreshold = 1000000;
+    let freeDeliveryThreshold = 2000000;
     try {
       const kpRow = await db.getAsync(`SELECT value FROM settings WHERE key = 'kp'`);
       const kpCfg = kpRow && JSON.parse(kpRow.value || '{}');
@@ -738,9 +738,28 @@ async function categorySeo(base, slug, subSlug, seo) {
 
   const crumbs = [['Главная', '/'], ['Товары и услуги', '/catalog'],
     [cat.name, catalogPath(slug)]];
+  const chain = sub ? await subcatChain(sub, slug) : [];
   if (sub) {
-    for (const [pName, pSlug] of await subcatChain(sub, slug)) crumbs.push([pName, pSlug]);
+    for (const [pName, pSlug] of chain) crumbs.push([pName, pSlug]);
     crumbs.push([sub.name, catalogPath(slug, sub.slug)]);
+  }
+  // Строка хлебных крошек под H1 — та же разметка, что собирает updateBreadcrumb()
+  // в public/js/app.js (менять вместе!). Раньше она появлялась только после JS и
+  // сдвигала каталог вниз на строку.
+  {
+    const sep = ' <span style="color:#9aa39a">›</span> ';
+    const cs = esc(slug);
+    const parts = [
+      '<a href="/" onclick="showHome();return false">Главная</a>',
+      '<a href="/catalog" onclick="showCatalog(\'all\');return false">Каталог</a>',
+      sub ? `<a href="/catalog/${cs}" onclick="showCatalog('${cs}');return false">${esc(cat.name)}</a>` : esc(cat.name),
+    ];
+    for (const [pName, pPath] of chain) {
+      const pSlug = esc(pPath.split('/').filter(Boolean).pop());
+      parts.push(`<a href="/catalog/${cs}/${pSlug}" onclick="pickSubcat('${pSlug}');return false">${esc(pName)}</a>`);
+    }
+    if (sub) parts.push(esc(sub.name));
+    seo.crumbTrailHtml = parts.join(sep);
   }
   seo.jsonld.push(breadcrumbLd(base, crumbs));
   const faqItems = parseFaq((sub && sub.faq) || cat.faq);
@@ -795,7 +814,7 @@ async function build(req, relPath, opts = {}) {
   if (mc) {
     if (!mc[1]) {   // /catalog — весь каталог
       seo.title = 'Оборудование для автомоек, СТО и клининга в Казахстане | ' + SITE_NAME;
-      seo.h1 = 'Товары и услуги';
+      seo.h1 = 'Каталог оборудования для автомоек, СТО и клининга';
       seo.canonical = base + '/catalog';
       seo.jsonld.push(breadcrumbLd(base, [['Главная', '/'], ['Товары и услуги', '/catalog']]));
       seo.view = 'catalog';
@@ -1179,6 +1198,51 @@ function homeCategoriesHtml(cats) {
     </a>`).join('');
 }
 
+// Карточки подкатегорий над каталогом — та же разметка, что renderSubcatBar() в
+// public/js/app.js (менять вместе!). Раньше блок появлялся только после JS и сдвигал
+// вниз весь каталог на ~200px — PageSpeed засчитывал это как сдвиг макета (CLS 0,11–0,14).
+// Клиент потом перерисует его той же разметкой, так что ничего не прыгает.
+function catalogSubcatBarHtml(catSlug, sel, data) {
+  const all = (data && data.facets && data.facets.subcategories) || [];
+  if (!catSlug || catSlug === 'all' || all.length < 2) return '';
+  const bySlug = all.reduce((o, s) => { o[s.slug] = s; return o; }, {});
+  if (sel && !bySlug[sel]) return '';   // такой подкатегории нет — клиент ленту тоже не покажет
+  const kidsOf = ps => all.filter(s => s.parent_slug === ps);
+  let level = null;
+  if (sel) level = kidsOf(sel).length ? sel : (bySlug[sel].parent_slug || null);
+  const rowItems = level ? kidsOf(level) : all.filter(s => !s.parent_slug);
+  const par = level ? bySlug[level] : null;
+  const cat = esc(catSlug);
+  const thumb = s => s.thumb
+    ? `<span class="subcat-card-img"><img src="${esc(catThumbUrl(s.thumb))}" alt="" width="44" height="44" decoding="async" onerror="this.onerror=function(){this.closest('.subcat-card-img').classList.add('is-empty');this.remove()};this.src='${esc(catIconUrl(s.thumb))}'"></span>`
+    : `<span class="subcat-card-img is-empty"></span>`;
+  const card = s => `<a class="subcat-card${sel === s.slug ? ' active' : ''}" href="/catalog/${cat}/${esc(s.slug)}" onclick="pickSubcat('${esc(s.slug)}');return false;">
+      ${thumb(s)}
+      <span class="subcat-card-text"><span class="subcat-card-name">${esc(s.name)}</span><span class="subcat-card-cnt">${s.cnt}</span></span>
+    </a>`;
+  const ICON_ALL = `<img src="/assets/subcat-icons/_all.webp?v=2" alt="" width="31" height="31" decoding="async">`;
+  const ICON_UP = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
+  const allTile = (label, cnt, active, onclick, href) => `<a class="subcat-card subcat-card--all${active ? ' active' : ''}" href="${href}" onclick="${onclick};return false;">
+      <span class="subcat-card-icon">${ICON_ALL}</span>
+      <span class="subcat-card-text"><span class="subcat-card-name">${label}</span>${cnt != null ? `<span class="subcat-card-cnt">${cnt}</span>` : ''}</span>
+    </a>`;
+  let html = '';
+  if (level) {
+    const upSlug = par.parent_slug || '';
+    const upLabel = upSlug ? bySlug[upSlug].name : 'Все разделы';
+    html += `<a class="subcat-card subcat-card--up" href="/catalog/${cat}${upSlug ? '/' + esc(upSlug) : ''}" onclick="pickSubcat('${esc(upSlug)}');return false;">
+      <span class="subcat-card-icon">${ICON_UP}</span>
+      <span class="subcat-card-text"><span class="subcat-card-name">${esc(upLabel)}</span></span>
+    </a>`;
+    html += allTile(`Все «${esc(par.name)}»`, par.cnt, sel === level, `pickSubcat('${esc(level)}')`, `/catalog/${cat}/${esc(level)}`);
+  } else {
+    const total = !sel && data.total ? data.total : rowItems.reduce((n, s) => n + (s.cnt || 0), 0);
+    html += allTile('Все категории', total, !sel, 'clearSubcatFilter()', `/catalog/${cat}`);
+  }
+  html += rowItems.map(card).join('');
+  return `<div class="subcat-grid">${html}</div>`;
+}
+
 // SEO-текст описания категории/подкатегории (поле «Описание» из админки) —
 // тот же блок, что renderCatalogAbout() в index.html рисует через JS.
 async function catalogAboutHtml(catSlug, subSlug) {
@@ -1331,6 +1395,32 @@ async function injectContent(html, seo, req, hydrate) {
 
       const pathname = decodeURIComponent(req.path);
       const mc = pathname.match(/^\/catalog(?:\/([^/]+)(?:\/([^/]+))?)?\/?$/);
+      const barHtml = mc && !req.query.subcategory ? catalogSubcatBarHtml(mc[1], mc[2] || null, hydrate && hydrate.products) : '';
+      // Хлебные крошки и плашка выбранной подкатегории — тоже сразу в HTML, иначе они
+      // появляются после JS и сдвигают каталог (та же разметка, что в app.js).
+      const crumbHtml = !mc || req.query.subcategory ? ''
+        : mc[1] ? seo.crumbTrailHtml
+        : '<a href="/" onclick="showHome();return false">Главная</a> <span style="color:#9aa39a">›</span> <a href="/catalog" onclick="showCatalog(\'all\');return false">Каталог</a>';
+      if (crumbHtml) {
+        html = html.replace(
+          '<nav class="crumb-trail" id="crumbTrail" aria-label="Хлебные крошки"></nav>',
+          `<nav class="crumb-trail" id="crumbTrail" aria-label="Хлебные крошки">${crumbHtml}</nav>`
+        );
+      }
+      const subRow = mc && mc[2] && !req.query.subcategory && hydrate && hydrate.products && hydrate.products.facets
+        ? (hydrate.products.facets.subcategories || []).find(s => s.slug === mc[2]) : null;
+      if (subRow && !req.query.q) {
+        html = html.replace(
+          '<div class="active-filters" id="activeFilters"></div>',
+          `<div class="active-filters" id="activeFilters"><button class="chip" data-i="0">${esc(subRow.name)} ✕</button></div>`
+        );
+      }
+      if (barHtml) {
+        html = html.replace(
+          '<div class="subcat-bar" id="subcatBar" style="display:none"></div>',
+          `<div class="subcat-bar" id="subcatBar" style="display:block">${barHtml}</div>`
+        );
+      }
       const aboutHtml = mc && mc[1] ? await catalogAboutHtml(mc[1], mc[2])
         : (mc && !mc[1] ? `<div class="catalog-about-text">${ALL_CATALOG_ABOUT}</div>` : '');
       if (aboutHtml) {

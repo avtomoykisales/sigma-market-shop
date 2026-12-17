@@ -5,6 +5,24 @@
    данные дважды и не дублировать логику фильтров/фасетов.
    ============================================================ */
 const db = require('./database');
+const fs = require('fs');
+const path = require('path');
+
+// Иконки подкатегорий в едином стиле: public/assets/subcat-icons/<slug>.webp.
+// Используются, если у подкатегории не задана своя иконка в админке.
+const SUBCAT_ICON_DIR = path.join(__dirname, 'public', 'assets', 'subcat-icons');
+// Статика отдаётся с кешем на 30 дней, поэтому к адресу добавляется ?v=<время изменения файла>:
+// заменили картинку — у посетителей сразу новая, без ручного сброса кеша.
+const subcatIconVer = new Map();
+try {
+  for (const f of fs.readdirSync(SUBCAT_ICON_DIR)) {
+    subcatIconVer.set(f, Math.floor(fs.statSync(path.join(SUBCAT_ICON_DIR, f)).mtimeMs / 1000).toString(36));
+  }
+} catch (e) { /* папки нет — без иконок */ }
+const subcatStaticIcon = slug => {
+  const v = subcatIconVer.get(slug + '.webp');
+  return v ? '/assets/subcat-icons/' + slug + '.webp?v=' + v : null;
+};
 
 // Нормализация текста поиска: нижний регистр + без пробелов/дефисов — чтобы "одно дисковая"
 // находило товар "Однодисковая машина" (и наоборот), независимо от того, слитно или раздельно
@@ -271,6 +289,10 @@ async function queryProducts(q) {
       `SELECT s.id, s.name, s.h1, s.slug, s.icon, s.description, s.seo_title, s.seo_description, s.faq, s.sort, s.parent_id,
               s.filter_specs, s.gallery,
               par.slug AS parent_slug,
+              (SELECT x.icon FROM products x WHERE x.subcategory_id = s.id AND x.published = 1
+                 AND x.icon IS NOT NULL AND x.icon != ''
+               ORDER BY (x.featured IS NOT NULL AND x.featured != '[]') DESC, x.sort_order ASC, x.id DESC
+               LIMIT 1) AS first_icon,
               (SELECT COUNT(DISTINCT pid) FROM (
                  SELECT id AS pid FROM products x WHERE x.subcategory_id = s.id AND x.published = 1
                  UNION
@@ -289,10 +311,20 @@ async function queryProducts(q) {
       let pid = r.parent_id;
       while (pid && _byId.has(pid)) { _byId.get(pid).cnt += r.own_cnt; pid = _byId.get(pid).parent_id; }
     });
+    // Картинка для карточки подкатегории в ленте над каталогом: своя иконка подкатегории
+    // (если задана в админке), иначе иконка из public/assets/subcat-icons, иначе фото первого товара в том порядке, в каком их видит
+    // покупатель; у группы без своих товаров — картинка первой дочерней подкатегории.
+    subcatRows.forEach(r => { r.thumb = r.icon || subcatStaticIcon(r.slug) || r.first_icon || null; });
+    const _thumbOf = (r, depth = 0) => {
+      if (r.thumb || depth > 5) return r.thumb;
+      const kid = subcatRows.find(k => k.parent_id === r.id && k.cnt > 0 && _thumbOf(k, depth + 1));
+      return (r.thumb = kid ? kid.thumb : null);
+    };
+    subcatRows.forEach(r => { r.thumb = _thumbOf(r); });
     const subcats = subcatRows.filter(r => r.cnt > 0).map(r => ({
       name: r.name, h1: r.h1, slug: r.slug, icon: r.icon, description: r.description,
       seo_title: r.seo_title, seo_description: r.seo_description, faq: r.faq,
-      cnt: r.cnt, parent_slug: r.parent_slug, sort: r.sort, gallery: r.gallery,
+      cnt: r.cnt, parent_slug: r.parent_slug, sort: r.sort, gallery: r.gallery, thumb: r.thumb,
     }));
     const brandList = brands.map(b => b.brand).filter(Boolean);
     if (noBrand.cnt > 0) brandList.push('__none__');

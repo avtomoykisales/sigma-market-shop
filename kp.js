@@ -32,7 +32,7 @@ function fmtPrice(n) {
 
 // kpCfg = { freeDeliveryThreshold } из настроек (админка → Вовлечённость → КП)
 function freeDeliveryThreshold(kpCfg) {
-  return Number(kpCfg && kpCfg.freeDeliveryThreshold) || 1000000;
+  return Number(kpCfg && kpCfg.freeDeliveryThreshold) || 2000000;
 }
 function deliveryText(price, kpCfg) {
   if (price && price >= freeDeliveryThreshold(kpCfg)) return 'Бесплатная доставка в пределах РК';

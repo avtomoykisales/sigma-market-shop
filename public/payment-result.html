@@ -64,6 +64,12 @@ try {
         document.getElementById('prIcon').textContent = '✅';
         document.getElementById('prTitle').textContent = 'Оплата прошла успешно';
         document.getElementById('prText').textContent = 'Заявка №' + orderId + ' оплачена. Мы свяжемся с вами в ближайшее время.';
+        // При оплате картой корзина сразу уводит на страницу банка, и конверсия Google Ads
+        // в checkout.js не успевала отправиться — шлём её здесь, когда банк подтвердил оплату.
+        // transaction_id — чтобы Google не посчитал заказ дважды при обновлении страницы.
+        if (window.GADS_ID && typeof window.gtag === 'function') {
+          gtag('event', 'conversion', { send_to: window.GADS_ID + '/qC2TCOi2vIsdENaK1rdE', transaction_id: String(orderId) });
+        }
       } else if (r.status === 'failed') {
         document.getElementById('prIcon').textContent = '❌';
         document.getElementById('prTitle').textContent = 'Оплата не прошла';

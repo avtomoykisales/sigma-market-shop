@@ -209,7 +209,7 @@
       if (res.success) {
         // Та же конверсия Google Ads, что отправлялась раньше при оформлении прямо из попапа корзины.
         if (window.GADS_ID) {
-          if (window.gtag) gtag('event', 'conversion', { send_to: window.GADS_ID + '/qC2TCOi2vIsdENaK1rdE' });
+          if (window.gtag) gtag('event', 'conversion', { send_to: window.GADS_ID + '/qC2TCOi2vIsdENaK1rdE', transaction_id: String(res.orderId || '') });
           else if (window.logClientError) window.logClientError('Конверсия Google Ads не отправлена: gtag не загружен', 'conversion-missing');
         }
         // Отдельное событие GA4 "получена заявка" — именно на момент отправки заказа,
