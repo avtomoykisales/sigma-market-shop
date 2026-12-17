@@ -6,3 +6,6 @@ node_modules/
 sigma.db-shm
 sigma.db-wal
 *.bak-preimport
+
+# Claude Code local settings
+.claude/
