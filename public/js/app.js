@@ -955,17 +955,18 @@ function renderSubcatBar() {
       <span class="subcat-card-text"><span class="subcat-card-name">${esc(s.name)}</span><span class="subcat-card-cnt">${s.cnt}</span></span>
     </a>`;
   const ICON_ALL = `<img src="/assets/subcat-icons/_all.webp?v=3" alt="" width="44" height="44" decoding="async">`;
-  const ICON_UP = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
+  const ICON_UP = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
   const allTile = (label, cnt, active, onclick, href) => `<a class="subcat-card subcat-card--all${active ? ' active' : ''}" href="${href}" onclick="${onclick};return false;">
       <span class="subcat-card-icon">${ICON_ALL}</span>
       <span class="subcat-card-text"><span class="subcat-card-name">${label}</span>${cnt != null ? `<span class="subcat-card-cnt">${cnt}</span>` : ''}</span>
     </a>`;
 
-  let html = '';
+  let html = '', upHtml = '';
   if (level) {
     const upSlug = par.parent_slug || '';
     const upLabel = upSlug ? bySlug[upSlug].name : 'Все разделы';
-    html += `<a class="subcat-card subcat-card--up" href="/catalog/${esc(state.category)}${upSlug ? '/' + esc(upSlug) : ''}" onclick="pickSubcat('${esc(upSlug)}');return false;">
+    // «назад» — узкая карточка слева от сетки (Мира попросила сделать её короче остальных)
+    upHtml = `<a class="subcat-card subcat-card--up" href="/catalog/${esc(state.category)}${upSlug ? '/' + esc(upSlug) : ''}" onclick="pickSubcat('${esc(upSlug)}');return false;">
       <span class="subcat-card-icon">${ICON_UP}</span>
       <span class="subcat-card-text"><span class="subcat-card-name">${esc(upLabel)}</span></span>
     </a>`;
@@ -981,7 +982,9 @@ function renderSubcatBar() {
   }
   html += rowItems.map(card).join('');
   bar.style.display = 'block';
-  bar.innerHTML = `<div class="subcat-grid">${html}</div>`;
+  bar.innerHTML = upHtml
+    ? `<div class="subcat-wrap">${upHtml}<div class="subcat-grid">${html}</div></div>`
+    : `<div class="subcat-grid">${html}</div>`;
 }
 function pickSubcat(slug) {
   state.filters.subcat = slug ? [slug] : [];
