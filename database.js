@@ -1,5 +1,6 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
+const specDict = require('./spec-dict');
 
 // DB_PATH — для тестового сайта (dev.b2btech.kz), который может работать из того же
 // каталога, что и боевой (через git worktree), но ОБЯЗАН писать в свой файл, не в
@@ -84,7 +85,7 @@ db.serialize(async () => {
   // оплаты), а не просто формой "оставьте телефон", см. CHECKOUT_PAYMENT_METHODS в server.js.
   try { await db.runAsync(`ALTER TABLE orders ADD COLUMN payment_method TEXT`); } catch (e) {}
   try { await db.runAsync(`ALTER TABLE orders ADD COLUMN delivery_method TEXT`); } catch (e) {}
-  // Когда клиенту отправили просьбу оставить отзыв (WhatsApp, через 3+ дня после
+  // Когда клиенту отправили просьбу оставить отзыв (WhatsApp, через 5+ дней после
   // выполнения заказа) — NULL, пока не отправили; не даёт слать повторно при каждом
   // прогоне ежедневной задачи (см. runReviewRequestsIfDue в server.js).
   try { await db.runAsync(`ALTER TABLE orders ADD COLUMN review_requested_at TEXT`); } catch (e) {}
@@ -260,6 +261,9 @@ db.serialize(async () => {
     updated_at TEXT DEFAULT (datetime('now'))
   )`);
   await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_articles_slug ON articles(slug)`);
+  // FAQ статьи — JSON-массив пар [вопрос, ответ], как у категорий/подкатегорий
+  // (показывается блоком под текстом статьи + разметка FAQPage для Google).
+  await addCol('articles', 'faq', "TEXT DEFAULT '[]'");
 
   // ---- Журнал действий администраторов ----
   await db.runAsync(`CREATE TABLE IF NOT EXISTS admin_log (
@@ -810,6 +814,11 @@ db.serialize(async () => {
     raw_body TEXT,
     created_at TEXT DEFAULT (datetime('now'))
   )`);
+
+  // ---- Справочник характеристик товаров (см. spec-dict.js) ----
+  // Наполняется из того, что уже есть у товаров, — существующие карточки не меняются.
+  await specDict.ensureSpecDictTable(db);
+  await specDict.syncSpecDictFromProducts(db);
 });
 
 module.exports = db;

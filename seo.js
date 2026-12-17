@@ -299,6 +299,132 @@ function itemListLd(base, products) {
   };
 }
 
+// LocalBusiness — офис в Алматы, для страниц «Контакты» и «О компании». Адрес и
+// телефон — из ORG (как в Organization), часы — те же, что в таблице «График работы»
+// на /contacts (Пн–Пт 09:00–18:00, перерыв 13:00–14:00, Сб–Вс выходной): если график
+// поменяется, поправить и здесь.
+function localBusinessLd(base) {
+  const org = orgLd(base);
+  const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    '@id': base + '/contacts#localbusiness',
+    name: SITE_NAME,
+    url: base + '/',
+    image: base + '/assets/icons/about-photo.jpg',
+    logo: org.logo,
+    telephone: ORG.phoneRaw,
+    email: ORG.email,
+    address: org.address,
+    areaServed: [
+      { '@type': 'Country', name: 'Казахстан' },
+      { '@type': 'Country', name: 'Кыргызстан' },
+    ],
+    openingHoursSpecification: [['09:00', '13:00'], ['14:00', '18:00']].map(([opens, closes]) => ({
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: weekdays,
+      opens,
+      closes,
+    })),
+    sameAs: org.sameAs,
+  };
+}
+
+// ---- VideoObject для роликов YouTube (видео товара, видео проектов подкатегории) ----
+// Google требует у VideoObject name, thumbnailUrl и uploadDate. Дату публикации знает
+// только YouTube, поэтому берём её со страницы самого ролика: один раз на ролик, в фоне
+// (страницу не задерживаем), с кэшем в памяти. Пока данных нет (первый заход после
+// перезапуска или YouTube не ответил) — разметку для ролика просто не выводим, а не
+// подставляем выдуманную дату. warmVideoMeta() при старте сервера заранее подтягивает
+// все ролики, так что к приходу робота кэш обычно уже заполнен.
+const VIDEO_META = new Map();            // id -> { ok, name, description, uploadDate, duration, ts }
+const VIDEO_TTL_MS = 7 * 24 * 3600e3;    // удачный ответ держим неделю
+const VIDEO_RETRY_MS = 6 * 3600e3;       // неудачный — повторяем через 6 часов
+const videoInflight = new Map();
+function htmlUnesc(s) {
+  return String(s || '')
+    .replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+function fetchVideoMeta(id) {
+  if (videoInflight.has(id)) return videoInflight.get(id);
+  const job = (async () => {
+    try {
+      const r = await fetch('https://www.youtube.com/watch?v=' + encodeURIComponent(id) + '&hl=ru', {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SigmaMarketBot/1.0)', 'Accept-Language': 'ru' },
+        signal: AbortSignal.timeout(10000),
+      });
+      const h = r.ok ? await r.text() : '';
+      const pick = (...res) => {
+        for (const re of res) { const m = h.match(re); if (m) return htmlUnesc(m[1]).trim(); }
+        return '';
+      };
+      const uploadDate = pick(/itemprop="uploadDate" content="([^"]+)"/, /"uploadDate":"([^"]+)"/, /"publishDate":"([^"]+)"/);
+      VIDEO_META.set(id, /^\d{4}-\d{2}-\d{2}/.test(uploadDate) ? {
+        ok: true,
+        uploadDate,
+        name: pick(/<meta name="title" content="([^"]*)"/, /<meta property="og:title" content="([^"]*)"/),
+        description: pick(/<meta name="description" content="([^"]*)"/, /<meta property="og:description" content="([^"]*)"/),
+        duration: pick(/itemprop="duration" content="(PT[^"]+)"/),
+        ts: Date.now(),
+      } : { ok: false, ts: Date.now() });
+    } catch (e) {
+      VIDEO_META.set(id, { ok: false, ts: Date.now() });
+    } finally {
+      videoInflight.delete(id);
+    }
+  })();
+  videoInflight.set(id, job);
+  return job;
+}
+function videoMeta(id) {
+  const m = VIDEO_META.get(id);
+  if (!m || Date.now() - m.ts > (m.ok ? VIDEO_TTL_MS : VIDEO_RETRY_MS)) fetchVideoMeta(id);
+  return m && m.ok ? m : null;
+}
+function videoLd(url, fallbackName, fallbackDesc) {
+  const id = youtubeId(url);
+  if (!id) return null;
+  const m = videoMeta(id);
+  if (!m) return null;
+  const name = m.name || fallbackName;
+  const o = {
+    '@context': 'https://schema.org',
+    '@type': 'VideoObject',
+    name,
+    description: clip(m.description || fallbackDesc || name, 300),
+    thumbnailUrl: ['https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'],
+    uploadDate: m.uploadDate,
+    embedUrl: 'https://www.youtube.com/embed/' + id,
+    url: 'https://www.youtube.com/watch?v=' + id,
+  };
+  if (m.duration) o.duration = m.duration;
+  return o;
+}
+function galleryVideoUrls(raw) {
+  let items = [];
+  try { items = JSON.parse(raw || '[]'); } catch {}
+  return Array.isArray(items) ? items.filter((it) => it && it.type === 'video' && it.url).map((it) => it.url) : [];
+}
+// Прогрев кэша при старте: по очереди, с паузой, чтобы не долбить YouTube.
+async function warmVideoMeta() {
+  const prods = await db.allAsync(
+    "SELECT DISTINCT youtube FROM products WHERE published = 1 AND youtube IS NOT NULL AND youtube <> ''");
+  const subs = await db.allAsync(
+    "SELECT gallery FROM subcategories WHERE published = 1 AND gallery LIKE '%video%'");
+  const ids = new Set();
+  for (const r of prods) { const id = youtubeId(r.youtube); if (id) ids.add(id); }
+  for (const r of subs) for (const u of galleryVideoUrls(r.gallery)) { const id = youtubeId(u); if (id) ids.add(id); }
+  let ok = 0;
+  for (const id of ids) {
+    if (!VIDEO_META.has(id)) await fetchVideoMeta(id);
+    if (VIDEO_META.get(id) && VIDEO_META.get(id).ok) ok++;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  console.log(`🎬 VideoObject: данные YouTube получены для ${ok} из ${ids.size} роликов`);
+}
+
 const STATIC_PAGES = {
   '/about.html': {
     crumb: 'О компании',
@@ -597,6 +723,9 @@ async function productSeo(base, id, seo) {
   crumbs.push([p.name, productPath(p)]);
 
   seo.jsonld.push(product, breadcrumbLd(base, crumbs));
+  // Видеообзор товара (вкладка «Видео» на странице товара)
+  const video = p.youtube ? videoLd(p.youtube, 'Видеообзор: ' + p.name, seo.description) : null;
+  if (video) seo.jsonld.push(video);
   return seo;
 }
 
@@ -653,12 +782,21 @@ async function articleSeo(base, slug, seo) {
     headline: a.title,
     description: meta.description,
     url: seo.canonical,
-    datePublished: (a.created_at || '').replace(' ', 'T'),
-    dateModified: (a.updated_at || a.created_at || '').replace(' ', 'T'),
+    // даты в БД — UTC без зоны; дата публикации меняется в админке, поэтому
+    // dateModified не может быть раньше неё
+    datePublished: a.created_at ? a.created_at.replace(' ', 'T') + 'Z' : undefined,
+    dateModified: (() => {
+      const m = [a.updated_at, a.created_at].filter(Boolean).sort().pop();
+      return m ? m.replace(' ', 'T') + 'Z' : undefined;
+    })(),
     image: a.cover ? [base + '/icons/' + a.cover] : undefined,
     publisher: { '@type': 'Organization', name: SITE_NAME, logo: { '@type': 'ImageObject', url: base + '/assets/icons/logo.png' } },
     author: { '@type': 'Organization', name: SITE_NAME },
   });
+  // FAQ статьи (поле «FAQ» в редакторе статьи) — те же вопросы видны блоком под текстом
+  // (articleFaqHtml), Google требует, чтобы FAQPage совпадал с видимым содержимым.
+  const faqItems = parseFaq(a.faq);
+  if (faqItems.length) seo.jsonld.push(faqLd(faqItems));
   return seo;
 }
 
@@ -764,6 +902,13 @@ async function categorySeo(base, slug, subSlug, seo) {
   seo.jsonld.push(breadcrumbLd(base, crumbs));
   const faqItems = parseFaq((sub && sub.faq) || cat.faq);
   if (faqItems.length) seo.jsonld.push(faqLd(faqItems));
+  // Видео реализованных проектов (блок «Фото и видео проектов» — есть только у подкатегории)
+  if (sub) {
+    for (const u of galleryVideoUrls(sub.gallery)) {
+      const v = videoLd(u, 'Наш проект: ' + sub.name, '');
+      if (v) seo.jsonld.push(v);
+    }
+  }
 
   // ItemList — список товаров раздела для Google (см. itemListLd). Не нужен на
   // странице, которую и так просим не индексировать (пустая/составная подкатегория) —
@@ -881,6 +1026,7 @@ async function build(req, relPath, opts = {}) {
     seo.description = st.desc;
     seo.canonical = base + req.path.replace(/\.html$/, '');
     seo.jsonld.push(breadcrumbLd(base, [['Главная', '/'], [st.crumb, seo.canonical.replace(base, '')]]));
+    if (relPath === '/contacts.html' || relPath === '/about.html') seo.jsonld.push(localBusinessLd(base));
   }
   return seo;
 }
@@ -1166,6 +1312,16 @@ function articleCommentsHtml(comments) {
     : `<p class="pv-review-empty">Комментариев пока нет — поделитесь мнением первым!</p>`;
   return `<div class="article-comments" id="articleComments"><h3>Обсуждение</h3>${listHtml}</div>`;
 }
+function articleFaqHtml(raw) {
+  const items = parseFaq(raw);
+  if (!items.length) return '';
+  const rows = items.map(([q, ans]) => `
+    <details class="catalog-faq-item">
+      <summary>${esc(q)}</summary>
+      <div class="catalog-faq-answer"><p>${esc(ans)}</p></div>
+    </details>`).join('');
+  return `<section class="article-faq"><h2 class="catalog-faq-title">Часто задаваемые вопросы</h2>${rows}</section>`;
+}
 function articleViewHtml(a, comments) {
   const coverHtml = a.cover
     ? `<div class="article-cover"><img src="/icons/${esc(a.cover)}" alt="${esc(a.title)}" fetchpriority="high"></div>` : '';
@@ -1173,6 +1329,7 @@ function articleViewHtml(a, comments) {
     <div class="article-meta">${esc(fmtDateRu(a.created_at))}</div>
     ${coverHtml}
     <div class="article-body catalog-about-text">${a.content || ''}</div>
+    ${articleFaqHtml(a.faq)}
     ${articleCommentsHtml(comments)}`;
 }
 
@@ -1343,7 +1500,7 @@ async function injectContent(html, seo, req, hydrate) {
         `<div class="section-title" id="articleCrumb">${articleBreadcrumbHtml(seo.articleRow)}</div>`
       );
     } else if (seo.view === 'articles' && !seo.notFound) {
-      const list = await db.allAsync('SELECT * FROM articles WHERE published = 1 ORDER BY id DESC LIMIT 60');
+      const list = await db.allAsync('SELECT * FROM articles WHERE published = 1 ORDER BY created_at DESC, id DESC LIMIT 60');
       const gridHtml = list.map(articleCardHtml).join('');
       html = html.replace(
         /<div class="articles-grid" id="articlesGrid">[\s\S]*?<\/div>\s*<\/div>/,
@@ -1542,8 +1699,11 @@ async function sitemap(req) {
   add('/privacy', { priority: '0.2', changefreq: 'yearly' });
   add('/bonus-program', { priority: '0.2', changefreq: 'yearly' });
 
-  const articles = await db.allAsync('SELECT slug, updated_at FROM articles WHERE published = 1 ORDER BY id DESC');
-  for (const a of articles) add(articlePath(a), { priority: '0.5', changefreq: 'monthly', lastmod: (a.updated_at || '').slice(0, 10) || undefined });
+  const articles = await db.allAsync('SELECT slug, created_at, updated_at FROM articles WHERE published = 1 ORDER BY created_at DESC, id DESC');
+  for (const a of articles) {
+    const last = [a.updated_at, a.created_at].filter(Boolean).sort().pop() || '';
+    add(articlePath(a), { priority: '0.5', changefreq: 'monthly', lastmod: last.slice(0, 10) || undefined });
+  }
 
   const cats = await db.allAsync('SELECT slug FROM categories WHERE published = 1 ORDER BY id');
   for (const c of cats) add(catalogPath(c.slug), { priority: '0.8', changefreq: 'weekly' });
@@ -1588,6 +1748,86 @@ async function sitemap(req) {
   return '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     body + '\n</urlset>\n';
+}
+
+// llms.txt — краткая карта сайта для ИИ-ассистентов (ChatGPT, Claude, Perplexity и т.п.),
+// формат https://llmstxt.org: заголовок, цитата-описание, разделы со списками ссылок.
+// Разделы каталога и статьи берутся из БД (как в sitemap.xml), поэтому файл сам
+// обновляется при добавлении категорий/статей. Пустые подкатегории не попадают.
+async function llms(req) {
+  const base = baseUrl(req);
+  const md = (s) => String(s == null ? '' : s).replace(/[\[\]]/g, '').replace(/\s+/g, ' ').trim();
+  const link = (title, path, note) => '- [' + md(title) + '](' + base + path + ')' + (note ? ': ' + md(note) : '');
+
+  const cats = await db.allAsync('SELECT id, slug, name FROM categories WHERE published = 1 ORDER BY id');
+  const subRows = await db.allAsync(
+    `SELECT s.id, s.slug, s.name, s.parent_id, s.category_id,
+            (SELECT COUNT(DISTINCT pid) FROM (
+               SELECT id AS pid FROM products p WHERE p.subcategory_id = s.id AND p.published = 1
+               UNION
+               SELECT pec.product_id AS pid FROM product_extra_categories pec
+               JOIN products xp ON xp.id = pec.product_id
+               WHERE pec.subcategory_id = s.id AND xp.published = 1
+             )) AS own
+     FROM subcategories s ORDER BY s.sort, s.name`);
+  const byId = new Map(subRows.map((r) => [r.id, r]));
+  subRows.forEach((r) => { r.cnt = r.own; });
+  subRows.forEach((r) => {
+    let pid = r.parent_id;
+    while (pid && byId.has(pid)) { byId.get(pid).cnt += r.own; pid = byId.get(pid).parent_id; }
+  });
+  const articles = await db.allAsync('SELECT slug, title FROM articles WHERE published = 1 ORDER BY created_at DESC, id DESC');
+
+  const out = [
+    '# SIGMA MARKET',
+    '',
+    '> Поставщик профессионального оборудования для автомоек, СТО и клининга в Казахстане. ' +
+      'Работаем с 2012 года, офис в Алматы, доставка по всему Казахстану и в Кыргызстан. ' +
+      'Цены на сайте указаны в тенге (₸).',
+    '',
+    'SIGMA MARKET (b2btech.kz) — интернет-магазин и инжиниринговая компания: поставка, ' +
+      'монтаж и сервис оборудования для автомоек (в том числе роботизированных и портальных), ' +
+      'автосервисов и шиномонтажа, а также поломоечных и подметальных машин, профессиональных ' +
+      'пылесосов и другой техники для профессиональной уборки.',
+    '',
+    '## Основные направления',
+    '',
+  ];
+  const kids = (catId, parentId) => subRows.filter((r) =>
+    r.category_id === catId && (r.parent_id || null) === parentId && r.cnt > 0);
+  for (const c of cats) {
+    out.push(link(c.name, catalogPath(c.slug)));
+    for (const s of kids(c.id, null)) {
+      out.push('  ' + link(s.name, catalogPath(c.slug, s.slug)));
+      for (const ss of kids(c.id, s.id)) out.push('    ' + link(ss.name, catalogPath(c.slug, ss.slug)));
+    }
+  }
+  out.push(link('Весь каталог', '/catalog'));
+
+  out.push('', '## Услуги', '',
+    '- Подбор оборудования под задачу и бюджет: консультация, онлайн-подбор на сайте, коммерческое предложение (КП) по товару',
+    '- Автомойка под ключ: проектирование, комплектация, поставка, монтаж, пусконаладка и обучение персонала',
+    '- Гарантийное и сервисное обслуживание, поставка запасных частей и расходных материалов',
+    '- ' + '[Доставка по Казахстану и Кыргызстану](' + base + '/delivery)' + ': бесплатно по Алматы при заказе от 80 000 ₸',
+  );
+
+  out.push('', '## Полезная информация', '',
+    link('О компании', '/about', 'направления работы, автомойки под ключ, проектирование и монтаж'),
+    link('Доставка, оплата и гарантия', '/delivery'),
+    link('Контакты', '/contacts', 'адрес в Алматы, телефоны, WhatsApp, e-mail'),
+    link('Отзывы клиентов', '/reviews'),
+    link('Статьи и обзоры', '/articles'),
+    link('Бонусная программа', '/bonus-program'),
+  );
+  if (articles.length) {
+    out.push('', '## Статьи', '');
+    for (const a of articles) out.push(link(a.title, articlePath(a)));
+  }
+  out.push('', '## Optional', '',
+    link('Карта сайта (все товары)', '/sitemap.xml'),
+    link('Политика конфиденциальности', '/privacy'),
+    '');
+  return out.join('\n');
 }
 
 // Фид товаров для Google Merchant Center (формат RSS 2.0 + namespace g:, тот же, что
@@ -1693,4 +1933,4 @@ async function merchantFeed(req) {
     '</channel>\n</rss>\n';
 }
 
-module.exports = { build, inject, injectContent, robots, sitemap, merchantFeed, baseUrl, legacyRedirect, productPath, catalogPath, articlePath, slugName, productMeta, articleMeta };
+module.exports = { build, inject, injectContent, robots, sitemap, llms, merchantFeed, baseUrl, legacyRedirect, productPath, catalogPath, articlePath, slugName, productMeta, articleMeta, warmVideoMeta };

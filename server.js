@@ -4,11 +4,13 @@ const fs = require('fs');
 const multer = require('multer');
 const cors = require('cors');
 const db = require('./database');
+const specDict = require('./spec-dict');
 const seo = require('./seo');
 const bitrix = require('./bitrix');
 const notify = require('./notify');
 const auth = require('./auth');
 const kp = require('./kp');
+const indexnow = require('./indexnow');
 const bccPay = require('./bcc-pay');
 const crypto = require('crypto');
 const { queryCategories, queryProducts, applyDiscount } = require('./queries');
@@ -113,6 +115,16 @@ app.get('/sitemap.xml', async (req, res) => {
   try { res.type('application/xml').send(await seo.sitemap(req)); }
   catch (e) { res.status(500).type('text/plain').send('sitemap error'); }
 });
+// llms.txt — карта сайта для ИИ-ассистентов (https://llmstxt.org), тоже из БД
+app.get('/llms.txt', async (req, res) => {
+  try { res.type('text/plain; charset=utf-8').send(await seo.llms(req)); }
+  catch (e) { res.status(500).type('text/plain').send('llms.txt error'); }
+});
+// IndexNow: файл ключа (Bing/Яндекс проверяют по нему, что URL шлёт владелец сайта)
+app.get(`/${indexnow.KEY}.txt`, (req, res) => res.type('text/plain; charset=utf-8').send(indexnow.KEY));
+// IndexNow: изменения товаров/категорий/подкатегорий/статей в админке → пинг поисковикам
+app.use('/api/admin', indexnow.middleware());
+if (indexnow.ENABLED) console.log('IndexNow: включён');
 // Фид товаров для Google Merchant Center — ссылку на этот адрес один раз указываете
 // в самом Merchant Center (способ добавления фида: "По расписанию"/"Google Таблицы" не
 // нужны, там есть вариант "Загрузить" с прямой ссылкой на файл).
@@ -766,7 +778,7 @@ app.get('/api/articles', async (req, res) => {
     const limit = Math.min(60, Math.max(1, parseInt(req.query.limit) || 20));
     const total = (await db.getAsync('SELECT COUNT(*) as n FROM articles WHERE published = 1')).n;
     const rows = await db.allAsync(
-      'SELECT id, title, slug, excerpt, cover, created_at FROM articles WHERE published = 1 ORDER BY id DESC LIMIT ? OFFSET ?',
+      'SELECT id, title, slug, excerpt, cover, created_at FROM articles WHERE published = 1 ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
       [limit, (page - 1) * limit]);
     res.json({ rows, total, page, limit });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -1695,6 +1707,9 @@ function adminActionLabel(req) {
     [/\/settings$/,            { PUT: ['update', 'Изменены настройки сайта'] }],
     [/\/upload-/,              { POST: ['update', 'Загрузка файлов'] }],
     [/\/admins$/,              { POST: ['create', 'Создан администратор'] }],
+    [/\/spec-dict$/,           { POST: ['create', 'Добавлена характеристика в справочник'] }],
+    [/\/spec-dict\/\d+\/merge$/, { POST: ['update', 'Объединена характеристика справочника'] }],
+    [/\/spec-dict\/\d+$/,       { PUT: ['update', 'Изменена характеристика справочника'], DELETE: ['delete', 'Удалена характеристика справочника'] }],
     [/\/admins\/\d+$/,         { PUT: ['update', 'Изменён администратор'], DELETE: ['delete', 'Удалён администратор'] }],
   ];
   for (const [re, map] of R) {
@@ -1721,7 +1736,7 @@ const DIFF_FIELDS = {
   },
   categories: { name: 'Название', h1: 'H1', slug: 'Slug', description: 'Описание', icon: 'Иконка', seo_title: 'SEO-заголовок', seo_description: 'SEO-описание' },
   subcategories: { category_id: 'Категория (id)', name: 'Название', h1: 'H1', slug: 'Slug', description: 'Описание', sort: 'Порядок', icon: 'Иконка', seo_title: 'SEO-заголовок', seo_description: 'SEO-описание' },
-  articles: { title: 'Заголовок', slug: 'Slug', excerpt: 'Краткое описание', content: 'Текст', cover: 'Обложка', seo_title: 'SEO-заголовок', seo_description: 'SEO-описание', published: { label: 'Опубликовано', bool: true } },
+  articles: { title: 'Заголовок', slug: 'Slug', excerpt: 'Краткое описание', content: 'Текст', cover: 'Обложка', seo_title: 'SEO-заголовок', seo_description: 'SEO-описание', published: { label: 'Опубликовано', bool: true }, created_at: 'Дата статьи' },
   orders: { name: 'Имя', phone: 'Телефон', email: 'Email', city: 'Город', company: 'Компания', message: 'Комментарий', total: 'Сумма' },
   customers: { name: 'Имя', phone: 'Телефон', email: 'Email', city: 'Город', company: 'Компания', comment: 'Комментарий', bonus_balance: { label: 'Бонусы', bodyKey: 'bonusBalance' } },
   reviews: { status: 'Статус', product_id: 'Товар (id)', name: 'Имя', phone: 'Телефон', company: 'Компания', rating: 'Оценка', text: 'Текст', reply: 'Ответ', created_at: 'Дата' },
@@ -2668,6 +2683,7 @@ app.post('/api/admin/products', adminAuth, async (req, res) => {
        b.published === false ? 0 : 1]
     );
     if (b.extra_categories !== undefined) await saveExtraCategories(result.lastID, b.extra_categories);
+    await specDict.registerSpecNames(db, Object.keys(JSON.parse(jsonSpecs(b.specs))));
     res.json({ success: true, id: result.lastID });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -2716,6 +2732,7 @@ app.put('/api/admin/products/:id', adminAuth, async (req, res) => {
     }, b);
     if (sets.length) await db.runAsync(`UPDATE products SET ${sets.join(', ')} WHERE id = ?`, [...params, req.params.id]);
     if (b.extra_categories !== undefined) await saveExtraCategories(req.params.id, b.extra_categories);
+    if (b.specs !== undefined) await specDict.registerSpecNames(db, Object.keys(JSON.parse(jsonSpecs(b.specs))));
     res.json({ success: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -2864,6 +2881,92 @@ app.get('/api/admin/subcategories/:id/spec-keys', adminAuth, async (req, res) =>
     res.json(rows.map(r => ({ key: r.k, count: r.cnt })));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+// ==================== СПРАВОЧНИК ХАРАКТЕРИСТИК ====================
+// Список названий характеристик, из которых выбирают в карточке товара (см. spec-dict.js).
+// count — у скольких товаров заполнена; values — самые частые значения (подсказки в форме
+// товара и примеры в справочнике).
+app.get('/api/admin/spec-dict', adminAuth, async (req, res) => {
+  try {
+    const dict = await db.allAsync(`SELECT id, name, unit FROM spec_dictionary ORDER BY name COLLATE NOCASE`);
+    const used = await db.allAsync(
+      `SELECT je.key AS k, je.value AS v, COUNT(*) AS cnt
+       FROM products p, json_each(p.specs) je WHERE json_valid(p.specs)
+       GROUP BY je.key, je.value ORDER BY cnt DESC`);
+    const byKey = {};
+    for (const u of used) {
+      const key = String(u.k).toLowerCase();
+      const e = byKey[key] || (byKey[key] = { count: 0, values: [] });
+      e.count += u.cnt;
+      if (e.values.length < 30) e.values.push(String(u.v));
+    }
+    res.json(dict.map(d => ({ ...d, count: (byKey[d.name.toLowerCase()] || {}).count || 0, values: (byKey[d.name.toLowerCase()] || {}).values || [] })));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Похожее название уже есть? (регистр, ё/е, точки и пробелы не различаем)
+async function findSimilarSpec(name, exceptId) {
+  const n = specDict.normSpecName(name);
+  const all = await db.allAsync(`SELECT id, name FROM spec_dictionary`);
+  return all.find(r => r.id !== exceptId && specDict.normSpecName(r.name) === n) || null;
+}
+
+app.post('/api/admin/spec-dict', adminAuth, async (req, res) => {
+  try {
+    const name = String((req.body && req.body.name) || '').trim().replace(/\s+/g, ' ');
+    const unit = String((req.body && req.body.unit) || '').trim() || null;
+    if (!name) return res.status(400).json({ error: 'Укажите название характеристики' });
+    const similar = await findSimilarSpec(name);
+    if (similar) return res.status(409).json({ error: `В справочнике уже есть «${similar.name}»` });
+    const r = await db.runAsync(`INSERT INTO spec_dictionary (name, unit) VALUES (?, ?)`, [name, unit]);
+    res.json({ success: true, id: r.lastID });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Переименование сразу меняет название у всех товаров и в фильтрах подкатегорий.
+app.put('/api/admin/spec-dict/:id', adminAuth, async (req, res) => {
+  try {
+    const cur = await db.getAsync(`SELECT * FROM spec_dictionary WHERE id = ?`, [req.params.id]);
+    if (!cur) return res.status(404).json({ error: 'Не найдено' });
+    const name = String((req.body && req.body.name) || '').trim().replace(/\s+/g, ' ');
+    const unit = String((req.body && req.body.unit) || '').trim() || null;
+    if (!name) return res.status(400).json({ error: 'Укажите название характеристики' });
+    const similar = await findSimilarSpec(name, cur.id);
+    if (similar) return res.status(409).json({ error: `«${similar.name}» уже есть в справочнике — используйте «Объединить»` });
+    await db.runAsync(`UPDATE spec_dictionary SET name = ?, unit = ? WHERE id = ?`, [name, unit, cur.id]);
+    const n = await specDict.renameSpecEverywhere(db, cur.name, name, unit);
+    res.json({ success: true, products: n });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Объединить: у всех товаров эта характеристика станет той, в которую объединяем,
+// а сам пункт исчезнет из справочника.
+app.post('/api/admin/spec-dict/:id/merge', adminAuth, async (req, res) => {
+  try {
+    const from = await db.getAsync(`SELECT * FROM spec_dictionary WHERE id = ?`, [req.params.id]);
+    const to = await db.getAsync(`SELECT * FROM spec_dictionary WHERE id = ?`, [req.body && req.body.into_id]);
+    if (!from || !to || from.id === to.id) return res.status(400).json({ error: 'Выберите, с чем объединить' });
+    const n = await specDict.renameSpecEverywhere(db, from.name, to.name, to.unit);
+    await db.runAsync(`DELETE FROM spec_dictionary WHERE id = ?`, [from.id]);
+    res.json({ success: true, products: n });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Удалить можно только то, что не заполнено ни у одного товара (иначе — объединить).
+app.delete('/api/admin/spec-dict/:id', adminAuth, async (req, res) => {
+  try {
+    const cur = await db.getAsync(`SELECT * FROM spec_dictionary WHERE id = ?`, [req.params.id]);
+    if (!cur) return res.status(404).json({ error: 'Не найдено' });
+    const used = await db.getAsync(
+      `SELECT COUNT(*) AS n FROM products p, json_each(p.specs) je WHERE json_valid(p.specs) AND je.key = ?`, [cur.name]);
+    if (used.n) return res.status(400).json({ error: `Характеристика заполнена у ${used.n} товаров — удалить нельзя, можно объединить с другой` });
+    const inFilter = await db.getAsync(
+      `SELECT s.name FROM subcategories s, json_each(s.filter_specs) je WHERE json_valid(s.filter_specs) AND je.value = ? LIMIT 1`, [cur.name]);
+    if (inFilter) return res.status(400).json({ error: `Характеристика включена фильтром в подкатегории «${inFilter.name}» — сначала уберите её оттуда` });
+    await db.runAsync(`DELETE FROM spec_dictionary WHERE id = ?`, [cur.id]);
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/api/admin/subcategories', adminAuth, async (req, res) => {
   try {
     res.json(await db.allAsync(
@@ -2961,19 +3064,29 @@ app.delete('/api/admin/subcategories/:id', adminAuth, async (req, res) => {
 
 // ==================== ADMIN СТАТЬИ ====================
 app.get('/api/admin/articles', adminAuth, async (req, res) => {
-  try { res.json(await db.allAsync('SELECT * FROM articles ORDER BY id DESC')); }
+  try { res.json(await db.allAsync('SELECT * FROM articles ORDER BY created_at DESC, id DESC')); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
+// Дата публикации статьи из админки: «ГГГГ-ММ-ДД» → created_at (UTC). Время 06:00 UTC —
+// чтобы в любом часовом поясе от UTC−6 до UTC+17 дата на сайте совпадала с выбранной.
+function articleDateCol(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '').trim());
+  if (!m) return null;
+  const d = new Date(`${m[1]}-${m[2]}-${m[3]}T06:00:00Z`);
+  if (isNaN(d) || d.toISOString().slice(0, 10) !== `${m[1]}-${m[2]}-${m[3]}`) return null;
+  return `${m[1]}-${m[2]}-${m[3]} 06:00:00`;
+}
 app.post('/api/admin/articles', adminAuth, async (req, res) => {
   try {
     const { title, excerpt, content, cover } = req.body;
     if (!title) return res.status(400).json({ error: 'Укажите заголовок' });
     const slug = req.body.slug ? slugify(req.body.slug) : slugify(title);
     const r = await db.runAsync(
-      `INSERT INTO articles (title, slug, excerpt, content, cover, seo_title, seo_description, published) VALUES (?,?,?,?,?,?,?,?)`,
+      `INSERT INTO articles (title, slug, excerpt, content, cover, seo_title, seo_description, published, faq, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?, COALESCE(?, datetime('now')))`,
       [title, slug, excerpt || '', content || '', cover || null,
        (req.body.seo_title || '').trim() || null, (req.body.seo_description || '').trim() || null,
-       req.body.published === false ? 0 : 1]);
+       req.body.published === false ? 0 : 1, jsonFaq(req.body.faq), articleDateCol(req.body.created_at)]);
     res.json({ success: true, id: r.lastID });
   } catch (e) { res.status(500).json({ error: /UNIQUE/.test(e.message) ? 'Такой slug уже есть' : e.message }); }
 });
@@ -2991,6 +3104,9 @@ app.put('/api/admin/articles/:id', adminAuth, async (req, res) => {
       seo_title: v => (v || '').trim() || null,
       seo_description: v => (v || '').trim() || null,
       published: v => (v ? 1 : 0),
+      faq: v => jsonFaq(v),
+      // дата публикации (поле «Дата статьи»); некорректная — оставляем прежнюю
+      created_at: v => articleDateCol(v) || cur.created_at,
     }, b);
     if (sets.length) {
       sets.push("updated_at = datetime('now')");
@@ -3645,7 +3761,7 @@ app.get(/.*/, async (req, res) => {
 
 // Просьба оставить отзыв (WhatsApp) — раз в сутки в 10:00 по Алматы, без выходных
 // (суббота/воскресенье пропускаем — клиентов не трогаем, когда никто не ответит).
-// Берём заказы со статусом "done", выполненные 3+ дня назад, которым ещё не
+// Берём заказы со статусом "done", выполненные 5+ дней назад, которым ещё не
 // отправляли эту просьбу (review_requested_at NULL — см. database.js).
 function almatyNow() {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -3682,7 +3798,7 @@ async function runReviewRequestsIfDue() {
   try {
     const rows = await db.allAsync(
       `SELECT * FROM orders WHERE status = 'done' AND completed_at IS NOT NULL
-       AND completed_at <= datetime('now', '-3 days') AND review_requested_at IS NULL
+       AND completed_at <= datetime('now', '-5 days') AND review_requested_at IS NULL
        ORDER BY id LIMIT 200`
     );
     for (const order of rows) {
@@ -3715,3 +3831,6 @@ app.listen(PORT, () => {
   console.log(`✅ SIGMA MARKET Shop запущен: http://localhost:${PORT}`);
   console.log(`🛠  Админ-панель: http://localhost:${PORT}/admin.html`);
 });
+
+// Данные роликов YouTube для разметки VideoObject (см. warmVideoMeta в seo.js)
+setTimeout(() => { seo.warmVideoMeta().catch((e) => console.error('warmVideoMeta:', e.message)); }, 5000);

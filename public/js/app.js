@@ -948,13 +948,13 @@ function renderSubcatBar() {
   // Карточки подкатегорий: фото (иконка подкатегории или первый товар — s.thumb с сервера),
   // полное название и бейдж с количеством; первая плитка — зелёная «Все категории».
   const thumb = s => s.thumb
-    ? `<span class="subcat-card-img"><img src="${catThumbUrl(s.thumb)}" alt="" width="44" height="44" decoding="async" onerror="this.onerror=function(){this.closest('.subcat-card-img').classList.add('is-empty');this.remove()};this.src='${catIconUrl(s.thumb)}'"></span>`
+    ? `<span class="subcat-card-img"><img src="${catThumbUrl(s.thumb)}" alt="" width="66" height="66" decoding="async" onerror="this.onerror=function(){this.closest('.subcat-card-img').classList.add('is-empty');this.remove()};this.src='${catIconUrl(s.thumb)}'"></span>`
     : `<span class="subcat-card-img is-empty"></span>`;
   const card = s => `<a class="subcat-card${sel === s.slug ? ' active' : ''}" href="/catalog/${esc(state.category)}/${esc(s.slug)}" onclick="pickSubcat('${esc(s.slug)}');return false;">
       ${thumb(s)}
       <span class="subcat-card-text"><span class="subcat-card-name">${esc(s.name)}</span><span class="subcat-card-cnt">${s.cnt}</span></span>
     </a>`;
-  const ICON_ALL = `<img src="/assets/subcat-icons/_all.webp?v=2" alt="" width="31" height="31" decoding="async">`;
+  const ICON_ALL = `<img src="/assets/subcat-icons/_all.webp?v=3" alt="" width="44" height="44" decoding="async">`;
   const ICON_UP = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
   const allTile = (label, cnt, active, onclick, href) => `<a class="subcat-card subcat-card--all${active ? ' active' : ''}" href="${href}" onclick="${onclick};return false;">
       <span class="subcat-card-icon">${ICON_ALL}</span>

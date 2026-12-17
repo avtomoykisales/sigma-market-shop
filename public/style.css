@@ -1759,10 +1759,10 @@ body.shop .acc-resend:disabled { cursor: default; opacity: .7; }
 /* --- Подкатегории (карточки с фото над каталогом) --- */
 body.shop .subcat-bar { margin: 4px 0 22px; }
 body.shop .subcat-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px;
 }
 body.shop .subcat-card {
-  display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 6px 9px 6px 6px;
+  display: flex; align-items: center; gap: 12px; min-height: 84px; padding: 8px 12px 8px 8px;
   background: var(--white); border: 1.5px solid var(--border); border-radius: 12px;
   color: var(--text); text-decoration: none; cursor: pointer;
   box-shadow: 0 1px 3px rgba(0,0,0,.04);
@@ -1770,26 +1770,26 @@ body.shop .subcat-card {
 }
 body.shop .subcat-card:hover { border-color: var(--green); box-shadow: 0 6px 18px rgba(66,107,41,.14); transform: translateY(-1px); }
 body.shop .subcat-card-img {
-  flex: 0 0 44px; width: 44px; height: 44px; border-radius: 9px; background: #fff;
+  flex: 0 0 66px; width: 66px; height: 66px; border-radius: 10px; background: #fff;
   display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
 body.shop .subcat-card-img img { width: 100%; height: 100%; object-fit: contain; padding: 1px; }
 body.shop .subcat-card-img.is-empty { background: var(--green-light) url('/assets/icons/cat-wash.png') center/60% no-repeat; }
-body.shop .subcat-card-text { display: block; min-width: 0; font-size: 11.5px; line-height: 1.3; }
+body.shop .subcat-card-text { display: block; min-width: 0; font-size: 13.5px; line-height: 1.3; }
 body.shop .subcat-card-name {
-  display: inline; font-size: 11.5px; font-weight: 700; line-height: 1.3; color: inherit;
+  display: inline; font-size: 13.5px; font-weight: 700; line-height: 1.3; color: inherit;
   overflow-wrap: anywhere;
 }
 body.shop .subcat-card-cnt {
   display: inline-block; margin-left: 5px; vertical-align: 1px; white-space: nowrap;
-  font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 7px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; line-height: 1; padding: 4px 8px; border-radius: 999px;
   background: var(--green-light); color: var(--green);
 }
 body.shop .subcat-card.active { border-color: var(--green); background: var(--green-light); box-shadow: inset 0 0 0 1px var(--green); }
 body.shop .subcat-card.active .subcat-card-cnt { background: var(--green); color: #fff; }
 /* «Все категории» / «Все «группа»» — зелёная плитка */
 body.shop .subcat-card-icon {
-  flex: 0 0 38px; width: 38px; height: 38px; border-radius: 10px;
+  flex: 0 0 56px; width: 56px; height: 56px; border-radius: 12px;
   display: flex; align-items: center; justify-content: center;
   background: var(--green-light); color: var(--green);
 }
@@ -1798,7 +1798,7 @@ body.shop .subcat-card--all.active {
   border-color: transparent; color: #fff; box-shadow: 0 6px 16px rgba(66,107,41,.28);
 }
 body.shop .subcat-card--all.active .subcat-card-icon { background: #fff; color: #fff; }
-body.shop .subcat-card--all .subcat-card-icon img { width: 31px; height: 31px; }
+body.shop .subcat-card--all .subcat-card-icon img { width: 44px; height: 44px; }
 /* иконка «Все категории» — зелёная сетка на прозрачном фоне, поэтому подложка всегда белая (и в тёмной теме) */
 body.shop .subcat-card--all .subcat-card-icon, :root[data-theme="dark"] body.shop .subcat-card--all .subcat-card-icon { background: #fff; }
 body.shop .subcat-card--all.active .subcat-card-cnt { background: rgba(0,0,0,.22); color: #fff; }
@@ -1819,10 +1819,12 @@ body.shop .subcat-card--up .subcat-card-icon { background: var(--white); }
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
   }
   body.shop .subcat-grid::-webkit-scrollbar { display: none; }
-  body.shop .subcat-card { flex: 0 0 196px; min-height: 58px; scroll-snap-align: start; }
-  body.shop .subcat-card--all, body.shop .subcat-card--up { flex-basis: 136px; }
-  body.shop .subcat-card-img { flex-basis: 46px; width: 46px; height: 46px; }
-  body.shop .subcat-card-name { font-size: 11.5px; }
+  body.shop .subcat-card { flex: 0 0 252px; min-height: 72px; scroll-snap-align: start; }
+  body.shop .subcat-card--all, body.shop .subcat-card--up { flex-basis: 160px; }
+  body.shop .subcat-card-img { flex-basis: 56px; width: 56px; height: 56px; }
+  body.shop .subcat-card-name { font-size: 13px; }
+  body.shop .subcat-card-icon { flex-basis: 48px; width: 48px; height: 48px; }
+  body.shop .subcat-card--all .subcat-card-icon img { width: 38px; height: 38px; }
   body.shop .subcat-card--all.active { box-shadow: none; }
 }
 /* дерево в боковом фильтре */
@@ -2810,3 +2812,17 @@ body.shop .acct-chat-attach-preview button { border: none; background: none; cur
 :root[data-theme="dark"] body.shop .cf-field input { color: var(--text); }
 :root[data-theme="dark"] body.shop .stat-sep { background: var(--border); }
 :root[data-theme="dark"] body.shop :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* FAQ под текстом статьи (поле «FAQ» в редакторе статьи) */
+body.shop .article-faq { margin: 32px 0 8px; }
+
+/* Тёмная тема: блоки в тексте статей со светлым фоном, заданным inline-стилем
+   (например «Коротко:» .short-answer с background:#eef4fb). Без этого светлый
+   текст темы оказывается на светлом фоне и не читается. */
+:root[data-theme="dark"] body.shop .catalog-about-text .short-answer,
+:root[data-theme="dark"] body.shop .catalog-about-text [style*="background"]:not(img) {
+  background: var(--bg) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="dark"] body.shop .catalog-about-text .short-answer { border-left-color: var(--green-dark) !important; }
+:root[data-theme="dark"] body.shop .catalog-about-text [style*="background"]:not(img) [style*="color"] { color: inherit !important; }

@@ -648,6 +648,19 @@ async function showArticles() {
   }
 }
 
+// FAQ под текстом статьи — та же разметка, что articleFaqHtml() в seo.js (SSR).
+function articleFaqBlock(raw) {
+  const items = typeof parseFaq === 'function' ? parseFaq(raw) : [];
+  if (!items.length) return '';
+  const escH = s => String(s == null ? '' : s).replace(/[&<>"]/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rows = items.map(([q, ans]) => `
+    <details class="catalog-faq-item">
+      <summary>${escH(q)}</summary>
+      <div class="catalog-faq-answer"><p>${escH(ans)}</p></div>
+    </details>`).join('');
+  return `<section class="article-faq"><h2 class="catalog-faq-title">Часто задаваемые вопросы</h2>${rows}</section>`;
+}
 async function showArticle(slug) {
   state.view = 'article';
   setUrl('/articles/' + slug);
@@ -689,6 +702,7 @@ async function showArticle(slug) {
     <div class="article-meta">${articleDate(a.created_at)}</div>
     ${coverHtml}
     <div class="article-body catalog-about-text">${a.content || ''}</div>
+    ${articleFaqBlock(a.faq)}
     <div class="article-comments" id="articleComments"></div>
     <a class="pv-back" href="/articles" onclick="showArticles();return false;">← Все статьи</a>`;
 

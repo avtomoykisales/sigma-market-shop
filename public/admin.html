@@ -6,6 +6,11 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Админ-панель — SIGMA MARKET</title>
 <link rel="stylesheet" href="/style.css?v={{V}}">
+<style>
+  /* Меню слева: если не помещается по высоте экрана — прокручивается вниз */
+  body.admin .sidebar { overflow-y: auto; overscroll-behavior: contain; }
+  body.admin .sidebar > * { flex-shrink: 0; }
+</style>
 </head>
 <body class="admin">
 
@@ -34,7 +39,8 @@
     <div class="nav-item" onclick="showPanel('chat')" id="nav-chat"><span class="icon">🗨</span>Чат с клиентами <span class="nav-badge" id="chatNavBadge" style="display:none"></span></div>
     <div class="nav-item" onclick="showPanel('products')" id="nav-products"><span class="icon">📦</span>Товары</div>
     <div class="nav-item" onclick="showPanel('subcats')" id="nav-subcats"><span class="icon">🗂</span>Категории</div>
-    <div class="nav-item" onclick="showPanel('articles')" id="nav-articles"><span class="icon">📝</span>Статьи</div>
+    <div class="nav-item" onclick="showPanel('specdict')" id="nav-specdict"><span class="icon">📐</span>Справочник характеристик</div>
+    <div class="nav-item" onclick="showPanel('articles')" id="nav-articles"><span class="icon">📝</span>Статьи <span class="nav-badge" id="articlesNavBadge" style="display:none" title="Неопубликованные статьи"></span></div>
     <div class="nav-item" onclick="showPanel('reviews')" id="nav-reviews"><span class="icon">⭐</span>Отзывы товаров <span class="nav-badge" id="reviewsNavBadge" style="display:none" title="Отзывы на модерации"></span></div>
     <div class="nav-item" onclick="showPanel('comments')" id="nav-comments"><span class="icon">💬</span>Комментарии к статьям</div>
     <div class="nav-item" onclick="showPanel('engage')" id="nav-engage"><span class="icon">⚙️</span>Настройки</div>
@@ -424,6 +430,57 @@
       </div>
     </div>
 
+    <!-- СПРАВОЧНИК ХАРАКТЕРИСТИК -->
+    <div class="panel" id="panel-specdict">
+      <div class="card">
+        <div class="card-header">
+          <h3>Справочник характеристик</h3>
+          <button class="btn-new" onclick="openSpecDictForm()">+ Новая характеристика</button>
+        </div>
+        <div class="toolbar">
+          <input class="search-input" id="specDictSearch" placeholder="Поиск характеристики…" oninput="renderSpecDict()" style="min-width:260px">
+          <select class="search-input" id="specDictSort" onchange="renderSpecDict()" style="min-width:180px">
+            <option value="name">По алфавиту</option>
+            <option value="count">По числу товаров</option>
+          </select>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Характеристика</th><th style="width:110px">Ед. изм.</th><th style="width:90px">Товаров</th><th>Примеры значений</th><th style="width:260px">Действия</th></tr></thead>
+          <tbody id="specDictTbody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="specDictOverlay">
+      <div class="form-modal" style="width:min(560px,95vw)">
+        <h3 id="specDictFormTitle">Характеристика</h3>
+        <div class="form-grid">
+          <div class="fg full"><label>Название *</label><input id="sdName" placeholder="Например, Максимальное давление"></div>
+          <div class="fg full"><label>Единица измерения <span style="font-weight:400;text-transform:none;color:var(--muted)">— необязательно; если в товаре ввести просто число, она допишется сама</span></label><input id="sdUnit" placeholder="Например, бар"></div>
+          <div class="fg full" id="sdRenameHint" style="display:none;color:var(--muted);font-size:13px"></div>
+        </div>
+        <div class="form-actions">
+          <button class="btn-cancel" onclick="document.getElementById('specDictOverlay').classList.remove('open')">Отмена</button>
+          <button class="btn-save" onclick="saveSpecDict()">💾 Сохранить</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="specMergeOverlay">
+      <div class="form-modal" style="width:min(560px,95vw)">
+        <h3>Объединить характеристики</h3>
+        <div class="form-grid">
+          <div class="fg full" id="smFromText" style="font-size:14px"></div>
+          <div class="fg full"><label>Оставить вместо неё</label><input id="smTo" list="specDictNames" placeholder="Начните вводить название…"></div>
+        </div>
+        <div class="form-actions">
+          <button class="btn-cancel" onclick="document.getElementById('specMergeOverlay').classList.remove('open')">Отмена</button>
+          <button class="btn-save" onclick="doSpecMerge()">Объединить</button>
+        </div>
+      </div>
+    </div>
+    <datalist id="specDictNames"></datalist>
+
     <!-- CATEGORIES + SUBCATEGORIES -->
     <div class="panel" id="panel-subcats">
       <div class="card" style="margin-bottom:20px">
@@ -516,6 +573,15 @@
           <div class="fg full"><label>Текст статьи</label><textarea id="atContent" data-rich="1" style="min-height:320px"></textarea></div>
           <div class="fg"><label>SEO-заголовок (title) <span style="font-weight:400;text-transform:none;color:var(--muted)">— если пусто, генерируется автоматически</span></label><input id="atSeoTitle" maxlength="120"></div>
           <div class="fg"><label>SEO-описание (meta description) <span style="font-weight:400;text-transform:none;color:var(--muted)">— если пусто, берётся из краткого описания</span></label><textarea id="atSeoDesc" maxlength="320" style="min-height:60px"></textarea></div>
+          <div class="fg full"><label>FAQ (вопросы и ответы) <span style="font-weight:400;text-transform:none;color:var(--muted)">— показывается под текстом статьи и попадает в разметку FAQPage для Google. Разметку Article сайт делает сам.</span></label>
+            <div id="atFaqList"></div>
+            <button type="button" class="action-btn" onclick="addFaqRow('atFaqList')">+ Добавить вопрос</button>
+            <details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--muted)">Вставить готовый JSON-LD (FAQPage)</summary>
+              <textarea id="atFaqImport" placeholder='Вставьте сюда &lt;script type="application/ld+json"&gt;… целиком — вопросы попадут в список выше' style="width:100%;min-height:90px;margin-top:6px;padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:monospace"></textarea>
+              <button type="button" class="action-btn" onclick="importFaqJsonLd('atFaqImport','atFaqList')">Заполнить FAQ из JSON-LD</button>
+            </details>
+          </div>
+          <div class="fg"><label>Дата статьи <span style="font-weight:400;text-transform:none;color:var(--muted)">— показывается на сайте и в разметке для Google</span></label><input type="date" id="atDate"></div>
           <div class="fg full"><label class="eng-check"><input type="checkbox" id="atPublished" checked> Опубликовано <span>— выключите, чтобы скрыть статью с сайта, не удаляя её</span></label></div>
           <div class="fg full"><label>Обложка</label>
             <div class="img-manager" style="padding:12px">
@@ -597,7 +663,7 @@
         <p style="color:var(--muted);font-size:12px;margin-top:6px">Ниже этой суммы в КП пишется «Уточняйте у менеджера».</p>
 
         <h3 style="margin:26px 0 6px">Отзывы</h3>
-        <label class="eng-check"><input type="checkbox" id="rev-followup"> Автоматически просить отзыв в WhatsApp (через 3 дня после выполнения заказа, ежедневно в 10:00, кроме сб/вс)</label>
+        <label class="eng-check"><input type="checkbox" id="rev-followup"> Автоматически просить отзыв в WhatsApp (через 5 дней после выполнения заказа, ежедневно в 10:00, кроме сб/вс)</label>
 
         <h3 style="margin:26px 0 6px">Вход клиентов — Telegram</h3>
         <label class="eng-check"><input type="checkbox" id="tg-enabled"> Показывать кнопку «Войти через Telegram» на сайте</label>
@@ -1472,6 +1538,7 @@ async function initApp() {
   if (!chatPollTimer) chatPollTimer = setInterval(chatPollAll, 8000);
   updateReviewsBadge();
   if (!reviewsBadgeTimer) reviewsBadgeTimer = setInterval(updateReviewsBadge, 60000);
+  updateArticlesBadge();
 }
 function fillContactPrimarySelect() {
   const sel = document.getElementById('fContactPrimary');
@@ -1598,7 +1665,7 @@ function showPanel(name) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('panel-'+name).classList.add('active');
   document.getElementById('nav-'+name).classList.add('active');
-  const titles = {dashboard:'Дашборд',stats:'Статистика',products:'Управление товарами',subcats:'Категории и подкатегории',articles:'Статьи',orders:'Заявки клиентов',customers:'Клиенты',chat:'Чат с клиентами',reviews:'Отзывы на товары',comments:'Комментарии к статьям',engage:'Вовлечённость и подбор',upload:'Загрузка иконок',logs:'Журнал действий',errors:'Ошибки сайта',admins:'Администраторы'};
+  const titles = {dashboard:'Дашборд',stats:'Статистика',products:'Управление товарами',subcats:'Категории и подкатегории',specdict:'Справочник характеристик',articles:'Статьи',orders:'Заявки клиентов',customers:'Клиенты',chat:'Чат с клиентами',reviews:'Отзывы на товары',comments:'Комментарии к статьям',engage:'Вовлечённость и подбор',upload:'Загрузка иконок',logs:'Журнал действий',errors:'Ошибки сайта',admins:'Администраторы'};
   document.getElementById('panelTitle').textContent = titles[name] || name;
   if (name === 'stats') loadStats();
   if (name === 'products') loadProducts();
@@ -1611,6 +1678,7 @@ function showPanel(name) {
   if (name === 'engage') { loadEngage(); loadKpLeads(); }
   if (name === 'subcats') { loadCats(); loadSubcats(); }
   if (name === 'articles') loadArticles();
+  if (name === 'specdict') loadSpecDict();
   if (name === 'logs') loadLogs(1);
   if (name === 'errors') loadErrors(1);
   if (name === 'admins') loadAdmins();
@@ -1823,6 +1891,37 @@ function addFaqRow(listId, q, a) {
   row.querySelector('.faq-a').value = a || '';
   document.getElementById(listId).appendChild(row);
 }
+// Вставка готового JSON-LD: берём из него вопросы FAQPage и добавляем строками в список
+// (сам JSON-LD не храним — разметку сайт собирает из этих полей, см. faqLd в seo.js).
+function importFaqJsonLd(srcId, listId) {
+  const src = document.getElementById(srcId);
+  const raw = src.value.trim();
+  if (!raw) { showToast('Вставьте JSON-LD'); return; }
+  const blocks = [...raw.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
+  const pairs = [];
+  const walk = (o) => {
+    if (Array.isArray(o)) { o.forEach(walk); return; }
+    if (!o || typeof o !== 'object') return;
+    if (o['@graph']) walk(o['@graph']);
+    const t = [].concat(o['@type'] || []);
+    if (t.includes('FAQPage')) {
+      [].concat(o.mainEntity || []).forEach(q => {
+        const ans = q && q.acceptedAnswer && [].concat(q.acceptedAnswer)[0];
+        const name = q && String(q.name || '').trim(), text = ans && String(ans.text || '').trim();
+        if (name && text) pairs.push([name, text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()]);
+      });
+    }
+  };
+  for (const b of (blocks.length ? blocks : [raw])) {
+    try { walk(JSON.parse(b)); } catch (e) { showToast('❌ Не удалось разобрать JSON: ' + e.message); return; }
+  }
+  if (!pairs.length) { showToast('В JSON-LD не найден FAQPage с вопросами'); return; }
+  const have = new Set(collectFaq(listId).map(p => p[0]));
+  let added = 0;
+  pairs.forEach(([q, a]) => { if (!have.has(q)) { addFaqRow(listId, q, a); added++; } });
+  src.value = '';
+  showToast(`✅ Добавлено вопросов: ${added}. Не забудьте сохранить статью`, 'green');
+}
 function renderFaqList(listId, faqJson) {
   const el = document.getElementById(listId);
   el.innerHTML = '';
@@ -1848,18 +1947,55 @@ function collectFaq(listId) {
 // (initImgDrag/initProdDrag): двигаем сам DOM-узел на dragover, ничего не пересчитываем
 // до drop. Порядок строк в DOM — это и есть порядок, который считает collectSpecs().
 let _specDragRow = null;
+// Названия характеристик выбираются только из справочника (раздел «Справочник
+// характеристик») — вводить своё нельзя, иначе снова поплывут "Длинна"/"Длина".
+// Поле с подсказками (datalist) вместо обычного select — чтобы в списке из 150+
+// пунктов можно было найти нужный, начав печатать.
+const escAttr = (x) => esc(x).replace(/"/g, '&quot;');
+let specDict = null;               // [{id, name, unit, count, values}]
+let specDictByName = {};           // name.toLowerCase() -> запись
+async function ensureSpecDict(force) {
+  if (specDict && !force) return specDict;
+  const r = await apiFetch('/api/admin/spec-dict');
+  specDict = Array.isArray(r) ? r : [];
+  specDictByName = {};
+  specDict.forEach(d => { specDictByName[d.name.toLowerCase()] = d; });
+  const dl = document.getElementById('specDictNames');
+  if (dl) dl.innerHTML = specDict.map(d => `<option value="${escAttr(d.name)}"></option>`).join('');
+  document.querySelectorAll('.spec-row').forEach(r => specRowRefresh(r));
+  return specDict;
+}
+// Подсветка строки: название не из справочника — красная рамка; подсказки значений —
+// то, что уже вводили у других товаров для этой характеристики.
+function specRowRefresh(row) {
+  const kEl = row.querySelector('.spec-k'), vEl = row.querySelector('.spec-v');
+  const k = kEl.value.trim();
+  const d = k ? specDictByName[k.toLowerCase()] : null;
+  if (d && d.name !== k) kEl.value = d.name; // приводим регистр к справочнику
+  const bad = !!k && !!specDict && !d;
+  kEl.style.borderColor = bad ? '#e5484d' : '';
+  kEl.title = bad ? 'Такой характеристики нет в справочнике — выберите из списка или добавьте её в разделе «Справочник характеристик»' : '';
+  const dl = row.querySelector('datalist');
+  dl.innerHTML = d ? d.values.map(v => `<option value="${escAttr(v)}"></option>`).join('') : '';
+  vEl.placeholder = d && d.unit ? `Значение, ${d.unit}` : 'Значение (например, 382 кг)';
+}
+let _specRowSeq = 0;
 function addSpecRow(listId, k, v) {
   const row = document.createElement('div');
+  const dlId = 'specVals' + (++_specRowSeq);
   row.className = 'spec-row';
   row.draggable = true;
   row.style.cssText = 'display:flex;gap:8px;margin-bottom:8px;align-items:center';
   row.innerHTML = `
     <span style="cursor:grab;color:var(--muted);flex:none;padding:0 2px;font-size:16px" title="Перетащите, чтобы изменить порядок">⠿</span>
-    <input class="spec-k" placeholder="Характеристика (например, Вес)" style="flex:1;padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:13px">
-    <input class="spec-v" placeholder="Значение (например, 382 кг)" style="flex:1;padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:13px">
+    <input class="spec-k" list="specDictNames" placeholder="Выберите характеристику из справочника" autocomplete="off" style="flex:1;padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:13px">
+    <input class="spec-v" list="${dlId}" placeholder="Значение (например, 382 кг)" autocomplete="off" style="flex:1;padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:13px">
+    <datalist id="${dlId}"></datalist>
     <button type="button" class="action-btn del" onclick="this.closest('.spec-row').remove()" style="flex:none">✕</button>`;
   row.querySelector('.spec-k').value = k || '';
   row.querySelector('.spec-v').value = v || '';
+  row.querySelector('.spec-k').addEventListener('input', () => specRowRefresh(row));
+  row.querySelector('.spec-k').addEventListener('change', () => specRowRefresh(row));
   row.ondragstart = () => { _specDragRow = row; row.classList.add('dragging'); };
   row.ondragend = () => { row.classList.remove('dragging'); _specDragRow = null; };
   row.ondragover = (e) => {
@@ -1870,6 +2006,8 @@ function addSpecRow(listId, k, v) {
     row.parentNode.insertBefore(_specDragRow, after ? row.nextSibling : row);
   };
   document.getElementById(listId).appendChild(row);
+  specRowRefresh(row);
+  if (!specDict) ensureSpecDict().catch(() => {});
 }
 function renderSpecsList(listId, specsRaw) {
   const el = document.getElementById(listId);
@@ -1877,15 +2015,111 @@ function renderSpecsList(listId, specsRaw) {
   let obj = {};
   try { obj = (specsRaw && typeof specsRaw === 'object') ? specsRaw : JSON.parse(specsRaw || '{}'); } catch (e) {}
   Object.entries(obj || {}).forEach(([k, v]) => addSpecRow(listId, k, v));
+  ensureSpecDict(true).catch(() => {}); // свежий справочник при каждом открытии товара
 }
+// Возвращает объект характеристик или null, если есть название не из справочника
+// (тогда сохранение товара останавливаем с понятным сообщением).
 function collectSpecs(listId) {
   const obj = {};
+  const unknown = [], dup = [];
   document.querySelectorAll(`#${listId} .spec-row`).forEach(r => {
-    const k = r.querySelector('.spec-k').value.trim();
-    const v = r.querySelector('.spec-v').value.trim();
-    if (k && v) obj[k] = v;
+    let k = r.querySelector('.spec-k').value.trim();
+    let v = r.querySelector('.spec-v').value.trim();
+    if (!k || !v) return;
+    const d = specDictByName[k.toLowerCase()];
+    if (specDict && !d) { unknown.push(k); return; }
+    if (d) {
+      k = d.name;
+      if (d.unit && /^\d+([.,]\d+)?$/.test(v)) v = `${v} ${d.unit}`;
+    }
+    if (Object.prototype.hasOwnProperty.call(obj, k)) dup.push(k);
+    obj[k] = v;
   });
+  if (dup.length) {
+    showToast(`Характеристика «${dup.join('», «')}» указана дважды — оставьте одну строку`);
+    return null;
+  }
+  if (unknown.length) {
+    showToast(`Нет в справочнике: «${unknown.join('», «')}». Выберите из списка или добавьте в разделе «Справочник характеристик»`);
+    return null;
+  }
   return obj;
+}
+
+// ===== СПРАВОЧНИК ХАРАКТЕРИСТИК (раздел) =====
+let specDictEditId = null, specMergeFromId = null;
+async function loadSpecDict() {
+  await ensureSpecDict(true);
+  renderSpecDict();
+}
+function renderSpecDict() {
+  const q = (document.getElementById('specDictSearch').value || '').trim().toLowerCase();
+  const sort = document.getElementById('specDictSort').value;
+  let list = (specDict || []).filter(d => !q || d.name.toLowerCase().includes(q));
+  if (sort === 'count') list = list.slice().sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru'));
+  const tb = document.getElementById('specDictTbody');
+  if (!list.length) { tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted)">Ничего не найдено</td></tr>`; return; }
+  tb.innerHTML = list.map(d => `<tr>
+    <td><strong>${esc(d.name)}</strong></td>
+    <td>${esc(d.unit || '')}</td>
+    <td>${d.count || '<span style="color:var(--muted)">0</span>'}</td>
+    <td style="color:var(--muted);font-size:12px">${esc(d.values.slice(0, 4).join(' · '))}</td>
+    <td style="white-space:nowrap">
+      <button class="action-btn" onclick="openSpecDictForm(${d.id})">✏️ Изменить</button>
+      <button class="action-btn" onclick="openSpecMerge(${d.id})">🔗 Объединить</button>
+      ${d.count ? '' : `<button class="action-btn del" onclick="deleteSpecDict(${d.id})">🗑</button>`}
+    </td></tr>`).join('');
+}
+function openSpecDictForm(id) {
+  specDictEditId = id || null;
+  const d = id ? specDict.find(x => x.id === id) : null;
+  document.getElementById('specDictFormTitle').textContent = d ? 'Изменить характеристику' : 'Новая характеристика';
+  document.getElementById('sdName').value = d ? d.name : '';
+  document.getElementById('sdUnit').value = d ? (d.unit || '') : '';
+  const hint = document.getElementById('sdRenameHint');
+  hint.style.display = d && d.count ? '' : 'none';
+  hint.textContent = d && d.count ? `Если переименовать, название поменяется у всех ${d.count} товаров с этой характеристикой.` : '';
+  document.getElementById('specDictOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('sdName').focus(), 50);
+}
+async function saveSpecDict() {
+  const body = { name: document.getElementById('sdName').value.trim(), unit: document.getElementById('sdUnit').value.trim() };
+  if (!body.name) { showToast('Укажите название'); return; }
+  const r = specDictEditId
+    ? await apiFetch(`/api/admin/spec-dict/${specDictEditId}`, 'PUT', body)
+    : await apiFetch('/api/admin/spec-dict', 'POST', body);
+  if (!r || r.error) { showToast(r && r.error || 'Не удалось сохранить'); return; }
+  document.getElementById('specDictOverlay').classList.remove('open');
+  showToast(specDictEditId ? `✅ Сохранено${r.products ? `, обновлено товаров: ${r.products}` : ''}` : '✅ Характеристика добавлена', 'green');
+  await loadSpecDict();
+}
+function openSpecMerge(id) {
+  specMergeFromId = id;
+  const d = specDict.find(x => x.id === id);
+  document.getElementById('smFromText').innerHTML = `Характеристика <strong>«${esc(d.name)}»</strong>${d.count ? ` (у ${d.count} товаров)` : ''} будет заменена выбранной ниже и исчезнет из справочника. Если у товара уже есть обе, лишняя строка уберётся.`;
+  document.getElementById('smTo').value = '';
+  document.getElementById('specMergeOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('smTo').focus(), 50);
+}
+async function doSpecMerge() {
+  const to = specDictByName[document.getElementById('smTo').value.trim().toLowerCase()];
+  if (!to) { showToast('Выберите характеристику из списка'); return; }
+  if (to.id === specMergeFromId) { showToast('Выберите другую характеристику'); return; }
+  const from = specDict.find(x => x.id === specMergeFromId);
+  if (!confirm(`Заменить «${from.name}» на «${to.name}» у всех товаров?`)) return;
+  const r = await apiFetch(`/api/admin/spec-dict/${specMergeFromId}/merge`, 'POST', { into_id: to.id });
+  if (!r || r.error) { showToast(r && r.error || 'Не удалось объединить'); return; }
+  document.getElementById('specMergeOverlay').classList.remove('open');
+  showToast(`✅ Объединено, обновлено товаров: ${r.products}`, 'green');
+  await loadSpecDict();
+}
+async function deleteSpecDict(id) {
+  const d = specDict.find(x => x.id === id);
+  if (!confirm(`Удалить «${d.name}» из справочника?`)) return;
+  const r = await apiFetch(`/api/admin/spec-dict/${id}`, 'DELETE');
+  if (!r || r.error) { showToast(r && r.error || 'Не удалось удалить'); return; }
+  showToast('Удалено', 'green');
+  await loadSpecDict();
 }
 
 function openCatForm(id) {
@@ -1940,8 +2174,23 @@ async function deleteCat(id) {
 
 // ===== СТАТЬИ =====
 let articles = [], artEditId = null, atCover = '';
+// Цифра в меню рядом со «Статьи» — сколько статей не опубликовано (published=0),
+// как бейдж отзывов. Считается при входе и после каждого сохранения/удаления
+// (loadArticles); при нуле бейдж скрыт.
+function setArticlesBadge(list) {
+  const badge = document.getElementById('articlesNavBadge');
+  if (!badge || !Array.isArray(list)) return;
+  const n = list.filter(a => !Number(a.published)).length;
+  badge.textContent = n;
+  badge.style.display = n ? '' : 'none';
+}
+async function updateArticlesBadge() {
+  try { setArticlesBadge(await apiFetch('/api/admin/articles')); }
+  catch (e) { /* нет доступа или сеть — бейдж не трогаем */ }
+}
 async function loadArticles() {
   articles = await apiFetch('/api/admin/articles');
+  setArticlesBadge(articles);
   const tb = document.getElementById('articlesTbody');
   tb.innerHTML = articles.map(a => `<tr>
     <td>${a.cover ? `<img src="${catImgSrc(a.cover)}" style="width:40px;height:28px;object-fit:cover;border-radius:4px" onerror="this.replaceWith('—')">` : '—'}</td>
@@ -1978,6 +2227,11 @@ async function uploadArtCover() {
   } catch (e) { res.textContent = '❌ Ошибка загрузки'; res.style.color = '#ef4444'; }
   document.getElementById('atCoverFile').value = '';
 }
+function artLocalDate(d) {
+  if (isNaN(d)) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 function openArticleForm(id) {
   artEditId = id || null;
   const a = id ? articles.find(x => x.id === id) : null;
@@ -1990,6 +2244,13 @@ function openArticleForm(id) {
   document.getElementById('atSeoTitle').value = a ? (a.seo_title || '') : '';
   document.getElementById('atSeoDesc').value = a ? (a.seo_description || '') : '';
   document.getElementById('atPublished').checked = a ? !!a.published : true;
+  // created_at хранится в UTC; в поле — местная дата. Отправляем дату на сервер,
+  // только если её поменяли (иначе сохраняется исходное время публикации).
+  const atDate = document.getElementById('atDate');
+  atDate.value = artLocalDate(a && a.created_at ? new Date(a.created_at.replace(' ', 'T') + 'Z') : new Date());
+  atDate.dataset.orig = atDate.value;
+  renderFaqList('atFaqList', a ? a.faq : '');
+  document.getElementById('atFaqImport').value = '';
   atCover = a ? (a.cover || '') : '';
   renderAtCover();
   document.getElementById('artOverlay').classList.add('open');
@@ -2008,7 +2269,10 @@ async function saveArticle() {
     seo_title: document.getElementById('atSeoTitle').value.trim() || null,
     seo_description: document.getElementById('atSeoDesc').value.trim() || null,
     published: document.getElementById('atPublished').checked,
+    faq: collectFaq('atFaqList'),
   };
+  const atDate = document.getElementById('atDate');
+  if (atDate.value && atDate.value !== atDate.dataset.orig) data.created_at = atDate.value;
   const res = artEditId
     ? await apiFetch(`/api/admin/articles/${artEditId}`, 'PUT', data)
     : await apiFetch('/api/admin/articles', 'POST', data);
@@ -2854,6 +3118,7 @@ async function saveProduct() {
   const _fd = document.getElementById('fDesc');
   if (_fd._richSync) _fd._richSync();
   const specs = collectSpecs('fSpecsList');
+  if (!specs) return;
   const data = {
     category_id: document.getElementById('fCategory').value,
     subcategory_id: document.getElementById('fSubcategory').value || null,
